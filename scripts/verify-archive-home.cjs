@@ -65,13 +65,13 @@ async function run() {
     assert.equal(requests,1);
     await page.locator('#homeQuestion').fill('Draf untuk sumber');
     await page.getByRole('button',{name:'Pilih materi',exact:true}).or(page.getByRole('button',{name:'Ganti materi',exact:true})).click();
-    const picker = page.getByRole('dialog',{name:'Pilih sumber untuk tutor',exact:true});
+    const picker = page.getByRole('dialog',{name:'Pilih materi',exact:true});
     const search = picker.getByRole('searchbox',{name:'Cari sumber',exact:true});
     assert.equal(await search.evaluate(node=>node===document.activeElement),true);
     await search.fill('Kimia');
     await picker.getByRole('button',{name:'Ikatan kimia Kimia',exact:true}).click();
     assert.equal(await page.locator('#homeQuestion').inputValue(),'Draf untuk sumber');
-    await page.locator('.home-session.has-source').waitFor();
+    await page.getByRole('navigation',{name:'Alat untuk materi aktif'}).waitFor();
     assert.equal(await page.locator('.home-source-context strong').textContent(),'Ikatan kimia');
     assert.equal(await page.getByRole('button',{name:'Berdasarkan materi',exact:true}).getAttribute('aria-pressed'),'true');
     await page.evaluate(()=>OmniProduct.navigate('dashboard'));

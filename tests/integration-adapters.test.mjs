@@ -2,9 +2,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseSubtitles,
+  isYoutubeSource,
   segmentChapters,
   youtubeId,
 } from '../public/transcripts.js';
+
+test('library classifies URL-free and legacy YouTube transcripts', () => {
+  assert.equal(isYoutubeSource({meta:{extractionMode:'user-transcript',sourceUrl:''}}),true);
+  assert.equal(isYoutubeSource({meta:{extractionMode:'authorized-youtube-captions'}}),true);
+  assert.equal(isYoutubeSource({meta:{sourceUrl:'',youtubeUrl:'https://youtu.be/abcdefghijk'}}),true);
+  assert.equal(isYoutubeSource({meta:{sourceUrl:'https://example.org/?site=youtube.com'}}),false);
+  assert.equal(isYoutubeSource({meta:{sourceUrl:'broken'}}),false);
+});
 import { YoutubeCaptionProvider } from '../lib/youtube-provider.js';
 import { ResearchProvider } from '../lib/research-provider.js';
 import { validateAssessment } from '../lib/exam-assessment.js';

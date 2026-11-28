@@ -1,13 +1,29 @@
 // Provider responses are explicit fixtures; quiz grading uses the real local route.
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import {normalizeQuizV4} from '../lib/learning-v4.js';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const base=process.env.DASHBOARD_TEST_URL || 'http://127.0.0.1:3110';
-const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
+let browser, server;
+function startServer() {
+  server=spawn(process.execPath,['server.js'],{
+    env:{...process.env,PORT:'0',NODE_ENV:'test',GEMINI_API_KEY:'TEST_ONLY_NOT_A_REAL_KEY'},
+    stdio:['ignore','pipe','inherit'],
+  });
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(new Error('Workspace fixture server startup timed out')),20000);
+    server.once('exit',code=>{clearTimeout(timer);reject(new Error(`Workspace fixture server exited (${code})`));});
+    server.stdout.on('data',chunk=>{
+      const port=String(chunk).match(/listening on port (\d+)/)?.[1];
+      if(port){clearTimeout(timer);resolve(`http://127.0.0.1:${port}`);}
+    });
+  });
+}
 const chapter={id:'chapter-1',title:'Cells',objective:'Know cells',explanation:'Cells are the basic unit of life.',recap:'Cells form life.',example:'',formula:'',practice:{question:'What is a cell?',answer:'A basic unit.',explanation:'From the source.'},sourceReferences:['[Page 1]']};
 const common={question:'Check the source.',explanation:'From the source.',hint:'Read the source.'};
 const variants={truefalse:{...common,correctAnswer:true},blanks:{...common,correctAnswer:'cell',acceptedAnswers:['cell']},ordering:{...common,items:[{id:'b',text:'Second'},{id:'a',text:'First'}],correctOrder:['a','b']},matching:{...common,left:[{id:'l1',text:'Cell'},{id:'l2',text:'Membrane'}],right:[{id:'r1',text:'Boundary'},{id:'r2',text:'Unit'}],correctPairs:[{leftId:'l1',rightId:'r2'},{leftId:'l2',rightId:'r1'}]}};
 try {
+ const base=process.env.DASHBOARD_TEST_URL || await startServer();
+ browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
  const page=await browser.newPage();page.setDefaultTimeout(8000);const errors=[];const requests=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  await page.route('**/api/source/analyze',r=>r.fulfill({json:{blueprint:{title:'Cells',topics:[]}}}));
  await page.route('**/api/study',r=>{
@@ -18,20 +34,94 @@ try {
   if(body.task==='quiz')data=body.questionType==='multiple'?{questions:[1,2].map(i=>({id:'q'+i,question:'What is a cell? '+i,difficulty:'mudah',options:{A:'Unit of life',B:'Stone',C:'Metal',D:'Gas'},correctAnswer:'A',correctExplanation:'From the source.',optionExplanations:{B:'Not supported.'}}))}:{type:'quiz-v4',questions:normalizeQuizV4([variants[body.questionType],{...variants[body.questionType],question:'Second question.'}],body.questionType)};
   return r.fulfill({json:{result:'Fixture learning output.',structuredData:data,model:'fixture-model'}});
  });
- await page.goto(base+'/dashboard');await page.waitForFunction(()=>!!window.OmniProduct);
+ await page.goto(base+'/dashboard',{waitUntil:'domcontentloaded',timeout:30000});
+ await page.waitForFunction(()=>document.body.dataset.appView==='dashboard' && document.querySelector('#appStartup')?.hidden);
  const id=await page.evaluate(async()=>{const s=OmniProduct.addSource({name:'Cells.txt',text:'[Page 1] Cells are the basic unit of life. A membrane is a boundary.',meta:{partialRead:true,warnings:['Fixture OCR warning']}});await OmniProduct.saveOriginal(new File(['Original cells bytes'],'Cells.txt',{type:'text/plain'}));OmniProduct.navigate('journey');return s.id;});
  const nav=async view=>{await page.evaluate(v=>OmniProduct.navigate(v),view);};
  await page.getByRole('button',{name:'Susun jalur dari materi ini'}).click();await page.locator('[data-edit-chapter]').click();
  await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await page.setViewportSize({width:1280,height:900});
  await page.locator('dialog [name=recap]').fill('My edited recap.');await page.locator('dialog [name=sourceReferences]').fill('[Page 9]');await page.getByRole('button',{name:'Simpan bab',exact:true}).click();await page.locator('dialog [role=status]').filter({hasText:'penanda'}).waitFor();
  await page.locator('dialog [name=sourceReferences]').fill('[Page 1]');await page.getByRole('button',{name:'Simpan bab',exact:true}).click();await page.getByText('My edited recap.',{exact:true}).waitFor();
- await page.getByRole('textbox',{name:'Jawaban latihan',exact:true}).fill('My practice answer.');await page.locator('[data-complete]').click();await page.locator('[data-next-chapter]').click();await nav('note-editor');await page.locator('#noteEditor').fill('My saved notes.');await nav('journey');await page.getByRole('heading',{name:'Membrane',exact:true}).waitFor();
+ const answerBox=page.getByRole('textbox',{name:'Jawaban latihan',exact:true});
+ const compare=page.getByRole('button',{name:'Bandingkan jawaban',exact:true});
+ const feedback=page.getByRole('heading',{name:'Contoh jawaban dan pembahasan',exact:true});
+ await answerBox.fill('   ');
+ await compare.click();
+ await page.getByText('Tulis jawabanmu sebelum melihat pembahasan.',{exact:true}).waitFor();
+ assert.equal(await feedback.isVisible(),false);
+ await answerBox.fill('My practice answer.');
+ const beforeReview=requests.length;
+ await compare.click();
+ await feedback.waitFor();
+ await page.getByText('A basic unit.',{exact:true}).waitFor();
+ assert.equal(requests.length,beforeReview);
+ await page.locator('[data-complete]').click();
+ await page.getByRole('heading',{name:'Cells',exact:true}).waitFor();
+ await page.locator('[data-next-chapter]').click();await nav('note-editor');await page.locator('#noteEditor').fill('My saved notes.');await nav('journey');await page.getByRole('heading',{name:'Membrane',exact:true}).waitFor();
  await page.evaluate(()=>OmniProduct.persistAsync());await page.reload();await page.locator('[data-chapter=chapter-1]').click();assert.equal(await page.getByRole('textbox',{name:'Jawaban latihan',exact:true}).inputValue(),'My practice answer.');
  await page.locator('[data-original-journey]').click();assert.match(await page.locator('dialog pre').textContent(),/Cells form life/);await page.getByRole('button',{name:'Tutup',exact:true}).click();
  await nav('map');await page.getByRole('button',{name:'Buat mindmap',exact:true}).click();await page.getByRole('button',{name:'Kelola node',exact:true}).click();await page.getByRole('textbox',{name:'Judul node',exact:true}).fill('Edited map');await page.getByRole('button',{name:'Simpan judul & penjelasan',exact:true}).click();
  await page.getByRole('button',{name:'Urungkan',exact:true}).click();assert.equal(await page.getByRole('textbox',{name:'Judul node',exact:true}).inputValue(),'Cells');await page.getByRole('button',{name:'Ulangi',exact:true}).click();
  const downloadPromise=page.waitForEvent('download');await page.locator('dialog').getByRole('button',{name:'Ekspor JSON',exact:true}).click();assert.match((await downloadPromise).suggestedFilename(),/mindmap.json/);await page.getByRole('button',{name:'Tutup',exact:true}).click();await nav('note-editor');await nav('map');await page.getByRole('button',{name:'▾ Edited map',exact:true}).waitFor();
- await nav('quiz');await page.locator('#regenQuizBtn').click();await page.locator('[data-opt=A]').click();await page.locator('#quizSubmitBtn').click();await page.locator('.quiz-feedback-box.is-correct').waitFor();await page.locator('#quizNextBtn').click();await nav('note-editor');await nav('quiz');assert.match(await page.locator('.quiz-question-title').textContent(),/2/);
+ await nav('quiz');await page.locator('#regenQuizBtn').click();
+ const progress=page.getByRole('progressbar',{name:'Progres jawaban kuis'});
+ await page.getByText('0 dari 2 dijawab · 0% selesai',{exact:true}).waitFor();
+ assert.equal(await progress.getAttribute('aria-valuenow'),'0');
+ assert.equal(await page.getByText('Skor sementara 0/0',{exact:true}).count(),0);
+ await page.locator('[data-opt=A]').click();await page.locator('#quizSubmitBtn').click();await page.locator('.quiz-feedback-box.is-correct').waitFor();
+ await page.getByText('1 dari 2 dijawab · 50% selesai',{exact:true}).waitFor();
+ assert.equal(await progress.getAttribute('aria-valuenow'),'1');
+ await page.locator('#quizNextBtn').click();await nav('note-editor');await nav('quiz');assert.match(await page.locator('.quiz-question-title').textContent(),/2/);
+ assert.equal(await progress.getAttribute('aria-valuenow'),'1');
+
+ // One correct and one wrong answer: keep the original score, then retry only the mistake.
+ await page.locator('[data-opt=B]').click();
+ await page.locator('#quizSubmitBtn').click();
+ await page.locator('#quizNextBtn').click();
+ const score=page.locator('.quiz-score-big');
+ assert.match(await score.textContent(),/1 \/ 2/);
+ assert.equal(await page.getByRole('button',{name:'Bahas kesalahan soal 2',exact:true}).count(),1);
+ await page.evaluate(()=>OmniProduct.setChatScope('general'));
+ let mistakeChat;
+ const mistakeRoute=async route=>{
+  mistakeChat=route.request().postDataJSON();
+  await route.fulfill({json:{answer:'Let’s review the source.',model:'fixture-model'}});
+ };
+ await page.route('**/api/chat',mistakeRoute);
+ await page.getByRole('button',{name:'Bahas kesalahan soal 2',exact:true}).click();
+ const prompt=page.locator('#chatInput');
+ assert.match(await prompt.inputValue(),/What is a cell\? 2.*Jawabanku: Stone.*Kunci kuis: Unit of life/);
+ assert.equal(await prompt.evaluate(el=>el===document.activeElement),true);
+ assert.equal(mistakeChat,undefined);
+ await page.evaluate(()=>OmniProduct.setChatScope('general'));
+ await page.locator('#sendButton').click();
+ await page.getByText(/Draf kuis ini memakai sumber berbeda/).waitFor();
+ assert.equal(mistakeChat,undefined);
+ await page.evaluate(()=>OmniProduct.setChatScope('document'));
+ await page.locator('#sendButton').click();
+ await page.locator('#chatMessages').getByText('Let’s review the source.',{exact:true}).waitFor();
+ assert.equal(mistakeChat.materialId,id);
+ assert.equal(mistakeChat.sourceVersion,1);
+ await page.unroute('**/api/chat',mistakeRoute);
+ await nav('quiz');
+ const generationCalls=requests.length;
+ await page.getByRole('button',{name:'Latih lagi',exact:true}).click();
+ assert.match(await page.locator('.quiz-question-title').textContent(),/What is a cell\? 2/);
+ assert.equal(await progress.getAttribute('aria-valuenow'),'0');
+ await page.locator('[data-opt=A]').click();
+ await page.locator('#quizSubmitBtn').click();
+ await page.locator('#quizNextBtn').click();
+ assert.match(await score.textContent(),/1 \/ 1/);
+ await page.getByText('Hasil kuis awal: 1 / 2 benar.',{exact:true}).waitFor();
+ assert.equal(requests.length,generationCalls);
+ await page.evaluate(()=>OmniProduct.persistAsync());
+ await page.reload();
+ await page.getByRole('heading',{name:'Hasil latihan ulang',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Kembali ke hasil awal',exact:true}).click();
+ assert.match(await score.textContent(),/1 \/ 2/);
+ await page.getByRole('button',{name:'Lihat hasil latihan',exact:true}).click();
+ assert.match(await score.textContent(),/1 \/ 1/);
+ await page.getByRole('button',{name:'Kembali ke hasil awal',exact:true}).click();
  for(const type of ['truefalse','blanks','ordering','matching']) {
   await page.locator('#quizQuestionType').selectOption(type);await page.locator('#regenQuizBtn').click();await page.locator('.v4-quiz').waitFor();await page.waitForFunction(()=>!busy);
   if(type==='truefalse')await page.locator('[name=v4answer][value=true]').check();
@@ -53,4 +143,4 @@ try {
  const saved=await page.evaluate(async()=>{const s=OmniProduct.getCurrentSource();return {original:await(await OmniLocalLibrary.readFile(s.id,1)).text(),archived:s.versions[0],sticky:OmniProduct.snapshot().stickyNotes};});
  assert.equal(saved.original,'Original cells bytes');assert.equal(saved.archived.journey.chapters[0].recap,'My edited recap.');assert.equal(saved.archived.meta.partialRead,true);assert.equal(saved.sticky[0].text,'Remember membranes.');assert.equal(saved.archived.podcastText,'My audio recap.');assert.deepEqual(errors,[]);
  console.log('Workspace checks passed: fixture generation, editable/archived lessons, practice/progress, map edit/undo/redo/export, all five quiz types with real grading, flashcard scheduling/edit/delete/resume, notes/sticky/podcast drafts, audio download fixture, source-grounded chat/retry/cancel/history, source versions/original bytes.');
-} finally {await browser.close();}
+} finally {await browser?.close();server?.kill();}

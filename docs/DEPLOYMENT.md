@@ -1,5 +1,7 @@
 # Forge V2.1 deployment and external setup
 
+For the isolated Gemini and Google Sign-In checks from PR #11, use the [staging runbook](STAGING.md).
+
 A GitHub commit, local Docker build, and saved development-environment draft are separate from publishing `omnilearnid.ai.studio`. No new hosted revision has been deployed by the Forge V2.1 work.
 
 ## Runtime

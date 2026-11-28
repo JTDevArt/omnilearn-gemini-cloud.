@@ -159,6 +159,16 @@ export async function renderAccount(host, api) {
     return;
   }
   if (!status.isConnected) return;
+  if (config.googleSignIn) {
+    const url = new URL(location.href);
+    const outcome = url.searchParams.get('google');
+    if (outcome === 'cancelled') status.textContent = 'Masuk dengan Google dibatalkan.';
+    if (outcome === 'failed') status.textContent = 'Masuk dengan Google gagal. Coba lagi dari halaman ini.';
+    if (outcome !== null) {
+      url.searchParams.delete('google');
+      history.replaceState(history.state, '', url);
+    }
+  }
   if (!config.configured) {
     status.textContent =
       'Firebase Authentication dan Firestore belum dikonfigurasi. Pustaka tetap disimpan di perangkat. Administrator perlu menyiapkan project, metode email/sandi, rules dan variabel server.';
@@ -217,6 +227,11 @@ export async function renderAccount(host, api) {
       ),
     );
     action('Cadangkan pustaka tamu', () => window.OmniBackup.open(api));
+    if (config.googleSignIn) action('Masuk dengan Google', async () => {
+      await window.OmniLocalLibrary.flush();
+      const { authorizationUrl } = await request('/api/account/google/start', {});
+      location.assign(authorizationUrl);
+    });
     host.append(form);
     action('Daftar akun', async () => {
       const result = await request('/api/account/register', {

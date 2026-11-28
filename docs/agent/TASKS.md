@@ -1,4 +1,20 @@
-# OmniLearn V19 task ledger
+# OmniLearn recovery task ledger
+
+| ID | PRIORITY | OWNER | DEPENDENCY | STATUS | PROOF |
+| --- | --- | --- | --- | --- | --- |
+| REC-01 | P0 | Engineering | GitHub main | VERIFIED | Checkout and remote resolve to `1411bfca`; rollback ref created |
+| REC-02 | P0 | Engineering | Chat API | VERIFIED | `provider-http.test.mjs` checks HTTP 413 and zero provider calls for oversized prompt |
+| REC-03 | P0 | Engineering | Source validator | VERIFIED | Prose-only source accepts an empty formula and rejects a derived equation in `source-intelligence.test.mjs` |
+| REC-04 | P0 | Release | Candidate Gemini credentials | BLOCKED | Deployed V18: general HTTP 200; grounded analysis HTTP 422, request `req-cfde4f62096b` |
+| REC-05 | P0 | QA | Browser fixtures | VERIFIED | `verify-chat-material.cjs`, `verify-workspace-browser.mjs`, `verify-storage-browser.mjs`, `verify-ai-browser.mjs` |
+| REC-06 | P0 | QA | Chromium | VERIFIED | `verify-study-workspace.cjs` and `verify-startup-browser.mjs` exercise responsive outline and retry/reload |
+| REC-07 | P1 | Design | Repository reference map | VERIFIED | Landing, Home and Dashboard rendered at 1440, 768, 390, 360 px in both themes; 24 local Chrome scans |
+| REC-08 | P1 | Owner | Pelajarin recordings | BLOCKED | Both recordings missing; repository map reviewed |
+| REC-09 | P0 | Owner | Firebase project and approved legal policy | BLOCKED | HTTP session fixture passed; Google Sign-In, consent and account deletion need implementation and live verification |
+| REC-10 | P0 | Release | Acceptance and AI Studio access | BLOCKED | Production still reports `omnilearn-v18-candidate-1` |
+| REC-11 | P0 | Engineering | Home composer | VERIFIED | `verify-home-visual.cjs` holds the first response and checks one POST with Send still disabled |
+
+## Historical V19 ledger
 
 Baseline `e11fdca`. Baseline evidence applies to V18. Current gate results and blockers are in [STATE.md](STATE.md). Earlier task evidence remains in Git history.
 

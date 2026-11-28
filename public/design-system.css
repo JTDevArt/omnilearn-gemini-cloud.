@@ -11,8 +11,8 @@
  --warning:oklch(43% .12 75); --warning-soft:oklch(96% .04 80); --error:oklch(43% .16 25); --error-soft:oklch(96% .03 25);
  --radius:16px; --radius-sm:8px; --radius-control:var(--radius-sm); --radius-card:var(--radius);
  --font-ui:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
- --font-display:'Bricolage Grotesque','Plus Jakarta Sans',system-ui,sans-serif;
- --font-reading:'Source Serif 4',Georgia,Cambria,'Times New Roman',serif; --font-code:'DM Mono',ui-monospace,monospace;
+ --font-display:'Plus Jakarta Sans',system-ui,sans-serif;
+ --font-reading:Georgia,Cambria,'Times New Roman',serif; --font-code:'DM Mono',ui-monospace,monospace;
  --type-small:12px; --type-body:15px; --type-title:clamp(22px,2.5vw,28px); --type-display:clamp(28px,3.2vw,38px);
  --font-label:var(--type-small); --font-body:16px; --reading-measure:70ch; --reading-leading:1.7;
  --sidebar-width:208px; --control-height:44px; --card-padding:20px; --space-unit:4px;

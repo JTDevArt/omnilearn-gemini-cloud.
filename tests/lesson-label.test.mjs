@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {lessonTitle,saveLessonTitle,titleSuggestion} from '../public/lesson-label.js';
+import {lessonChapter,lessonTitle,saveLessonTitle,titleSuggestion} from '../public/lesson-label.js';
 test('lesson titles preserve user edits and never fall back to a file name',()=>{
   assert.equal(lessonTitle({name:'scan.pdf'}),'Materi belum diberi judul');
   assert.equal(lessonTitle({name:'scan.pdf',journey:{title:'Sistem Pencernaan'}}),'Sistem Pencernaan');
@@ -20,4 +20,13 @@ test('title review saves the intended source and rolls back failed persistence',
   await assert.rejects(saveLessonTitle(b,'Baru',async()=>{throw Error('full');}));
   assert.equal(b.lessonTitle,'Kimia');
   await assert.rejects(saveLessonTitle(a,' ',async()=>{}));
+});
+test('chapter resume honors an explicit chapter or finds the first unfinished one',()=>{
+  const chapters = [{id:'first'},{id:'second'}];
+  const source = {journey:{chapters},completedChapters:['first']};
+  assert.equal(lessonChapter(source),chapters[1]);
+  assert.equal(lessonChapter({...source,activeChapter:'first'}),chapters[0]);
+  assert.equal(lessonChapter({...source,activeChapter:'archived'}),chapters[1]);
+  assert.equal(lessonChapter({...source,completedChapters:['first','second']}),chapters[0]);
+  assert.equal(lessonChapter({}),undefined);
 });

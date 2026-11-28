@@ -28,15 +28,20 @@ try {
 
   const stalled = await browser.newPage();
   await stalled.clock.install();
-  await stalled.route('**/product.js', () => {});
+  let productLoads = 0;
+  await stalled.route('**/product.js', route => {
+    if (++productLoads > 1) return route.continue();
+  });
+  const initialProduct = stalled.waitForRequest('**/product.js');
   await stalled.goto(url,{waitUntil:'commit'});
+  await initialProduct;
   await stalled.waitForFunction(()=>!!window.OmniAppStartup);
   await stalled.clock.fastForward(12001);
   const retry = stalled.getByRole('link',{name:'Muat ulang',exact:true});
   await retry.waitFor();
-  await stalled.unroute('**/product.js');
   await retry.click();
   await stalled.locator('.home-composer').waitFor();
+  assert.equal(productLoads, 2);
   assert.equal(await stalled.locator('#appStartup').isVisible(),false);
   await stalled.close();
 

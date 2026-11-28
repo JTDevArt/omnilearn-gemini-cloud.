@@ -17,6 +17,7 @@ import { parseSubtitles } from './public/transcripts.js';
 import { validateExam } from './public/exam-engine.js';
 import { assessmentPrompt, validateAssessment } from './lib/exam-assessment.js';
 import { installAccountRoutes } from './lib/account-routes.js';
+import { stagingRevision } from './lib/google-oauth.js';
 import { readFileSync } from 'node:fs';
 import { preprocessOcrImage } from './lib/ocr-preprocess.js';
 import { parseOcrPagesMap, hasReadableOcrText, isBlankOcrPage } from './lib/ocr-pages.js';
@@ -409,7 +410,7 @@ async function generateText({
 }
 
 const sourceIntelligence = new SourceIntelligence({
-  generate: ({ prompt, signal, text }) => generateText({ contents: prompt, systemInstruction: SYSTEM_INSTRUCTION + '\nTASK: Analyze source content into the requested canonical JSON blueprint. No browsing or external-research claims.', responseMimeType: 'application/json', thinkingLevel: ThinkingLevel.LOW, maxOutputTokens: 9000, timeoutMs: 55000, signal, stage: 'source-analysis', sourceContext: text, validateOutput: (_raw, data) => validateBlueprint(data, text) })
+  generate: ({ prompt, signal, text }) => generateText({ contents: prompt, systemInstruction: SYSTEM_INSTRUCTION + '\nTASK: Analyze source content into the requested canonical JSON blueprint. No browsing or external-research claims.', responseMimeType: 'application/json', thinkingLevel: ThinkingLevel.LOW, maxOutputTokens: 9000, timeoutMs: 55000, signal, stage: 'source-analysis', sourceContext: text, validateOutput: (_raw, data) => validateBlueprint(data, text, { omitUnmatchedFormulas: true }) })
 });
 const analysisPruner = setInterval(() => sourceIntelligence.prune(), 60000);
 analysisPruner.unref();
@@ -1009,6 +1010,7 @@ function startBackgroundUploadJob(job, fileMeta, rawBuffer) {
   });
 }
 
+const stagingCommit = stagingRevision();
 let uiBuild = null;
 try {
   uiBuild = JSON.parse(readFileSync(path.join(__dirname, 'public/ui-build.json'), 'utf8')).uiBuild ?? null;
@@ -1019,6 +1021,7 @@ app.get('/api/health', (_req, res) => {
     version: 'concise-ai-v4',
     productVersion: 'forge-2.1',
     uiBuild,
+    ...(stagingCommit ? { environment: 'staging', sourceCommit: stagingCommit } : {}),
     ready,
     provider: 'Gemini Cloud',
     model: MODEL,
@@ -1118,11 +1121,18 @@ app.post('/api/source/analyze', aiLimiter, async (req, res, next) => {
 
 app.post('/api/chat', aiLimiter, async (req, res, next) => {
   try {
-    const message = asText(req.body?.message, 8000);
+    const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
     if (!message) {
       throw createApiError('Tulis pertanyaan terlebih dahulu.', {
         status: 400,
         code: 'EMPTY_MESSAGE',
+        stage: 'chat-validate'
+      });
+    }
+    if (message.length > 8000) {
+      throw createApiError('Pertanyaan melebihi 8.000 karakter. Bagi menjadi beberapa pertanyaan.', {
+        status: 413,
+        code: 'MESSAGE_TOO_LONG',
         stage: 'chat-validate'
       });
     }

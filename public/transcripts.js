@@ -1,3 +1,16 @@
+export function isYoutubeSource(source) {
+  const meta = source?.meta;
+  if (['user-transcript', 'authorized-youtube-captions'].includes(meta?.extractionMode)) return true;
+  return [meta?.sourceUrl, meta?.youtubeUrl].some(value => {
+    if (!value) return false;
+    try {
+      const { protocol, hostname } = new URL(value);
+      return ['https:', 'http:'].includes(protocol) &&
+        (hostname === 'youtu.be' || hostname === 'youtube.com' || hostname.endsWith('.youtube.com') || hostname === 'www.youtube-nocookie.com');
+    } catch { return false; }
+  });
+}
+
 export function youtubeId(value) {
   let url;
   try {

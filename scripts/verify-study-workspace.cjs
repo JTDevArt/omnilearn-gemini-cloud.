@@ -126,7 +126,7 @@ async function run() {
   await page.getByRole('heading',{name:'Lambung dan usus',exact:true}).waitFor();
   await page.evaluate(()=>OmniProduct.navigate('home'));await page.locator('.home-source-context').waitFor();
   assert.match(await page.locator('.home-source-context').textContent(),/Pencernaan manusia/);
-  await page.locator('.home-source-context [data-open=learn]').click();
+  await page.getByRole('navigation',{name:'Alat untuk materi aktif'}).getByRole('button',{name:'Baca materi',exact:true}).click();
   await page.getByRole('heading',{name:'Lambung dan usus',exact:true}).waitFor();
   assert.equal(await page.locator('.journey-workspace .md-rendered').first().evaluate(node=>getComputedStyle(node).lineHeight),'27.2px');
   await page.evaluate(()=>OmniProduct.navigate('dashboard'));await page.locator('[data-review-due]').waitFor();
@@ -144,7 +144,7 @@ async function run() {
   }
   assert.equal(await page.locator('.study-chapters').isVisible(),true);
   assert.equal(await page.locator('.study-tools').isVisible(),true);
-  await page.locator('#cardsCount').selectOption('12');
+  await page.locator('#cardsCount').selectOption('5');
   await page.locator('#cardsCount').selectOption('10');
   assert.equal(calls,0,'Changing generation settings must not spend AI quota');
   for(const theme of ['dark','light']) for(const width of [1440,1280,1024,820,768,390,360]) {
@@ -236,8 +236,9 @@ async function run() {
     await overflow();await shot(`flashcards-long-answer-${width}`,true);
     await card.focus();await page.keyboard.press('Enter');
   }
+  await page.waitForFunction(() => document.querySelector('.study-outline')?.open === true);
   await page.setViewportSize({width:390,height:900});
-  assert.equal(await page.locator('.study-outline').evaluate(node => node.open), false);
+  await page.waitForFunction(() => document.querySelector('.study-outline')?.open === false);
   await page.locator('.study-outline summary').click();
   assert.equal(await page.locator('.study-outline .study-chapters').isVisible(), true);
   await page.locator('.study-outline summary').click();
