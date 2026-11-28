@@ -46,6 +46,7 @@ async function checkLayout(view,width,theme) {
       mascot:box('.home-hero img'),header:box('.product-top'),composer:box('.home-composer'),
       send:box('.home-composer [type=submit]'),hero:box('.home-hero'),library:box('.dashboard-resources'),timer:box('.dashboard-focus'),
       level:box('.dashboard-level'),stats:box('.dashboard-summary'),
+      homeLibrary:box('.home-library'),homeTools:box('.home-library-layout > .home-secondary-tools'),
       inputBorder:input?getComputedStyle(input).borderTopWidth:null,
       imageLoaded:document.querySelector('.home-hero img')?.naturalWidth>0,
       theme:document.documentElement.dataset.theme,scrollY,
@@ -64,15 +65,17 @@ async function checkLayout(view,width,theme) {
     assert.equal(await page.locator('.home-learning-stage>.home-session').count(),1);
     assert.ok(measurements.composer.y>=measurements.hero.bottom,'Tutor starts beneath the hero');
     assert.ok(Math.abs(measurements.mascot.x+measurements.mascot.width/2-measurements.composer.x-measurements.composer.width/2)<2,'Mascot and tutor share a center line');
+    assert.ok(measurements.homeLibrary.y>=measurements.composer.bottom,'The saved library follows the tutor');
+    if (width >= 1100) assert.ok(measurements.homeTools.x>=measurements.homeLibrary.x+measurements.homeLibrary.width,'Tools sit alongside the library');
+    else assert.ok(measurements.homeTools.y>=measurements.homeLibrary.bottom,'Tools follow the library on narrow screens');
   } else {
     assert.ok(measurements.level.y>=measurements.stats.bottom,'Level panel follows statistics');
-    assert.ok(measurements.library.y>=measurements.level.bottom,'Collection follows the wide level panel');
     if (width >= 1100) {
       assert.ok(measurements.timer.x>=measurements.library.x+measurements.library.width,'Focus sits alongside the collection');
-      assert.ok(Math.abs(measurements.timer.y-measurements.library.y)<2,'Study planning aligns with the collection');
+      assert.ok(Math.abs(measurements.stats.y-measurements.library.y)<2,'Study planning aligns with the collection');
     } else {
-      assert.ok(measurements.timer.y>=measurements.library.bottom,'Focus follows the collection on narrow screens');
-      assert.ok(Math.abs(measurements.level.width-measurements.library.width)<2,'Collection spans the dashboard on narrow screens');
+      assert.ok(measurements.stats.y>=measurements.library.bottom,'Progress follows the collection on narrow screens');
+      assert.ok(Math.abs(measurements.stats.width-measurements.library.width)<2,'Collection spans the dashboard on narrow screens');
     }
   }
   report.checks.push({view,width,theme,...measurements});
@@ -105,7 +108,6 @@ async function run() {
   await page.evaluate(()=>OmniProduct.navigate('dashboard'));
   await page.locator('.dashboard-focus [data-clock]').waitFor();
   assert.equal(await page.locator('.master-stats>a').count(),4);
-  assert.equal(await page.locator('.dashboard-bento').count(),0,'Dashboard follows the four-stat showcase composition');
   for(const theme of ['dark','light']) {
     for(const width of [1440,1280,1024,820,768,390,360]) {
       await page.setViewportSize({width,height:900});

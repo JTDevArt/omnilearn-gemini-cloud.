@@ -131,8 +131,8 @@
   font-size:var(--type-small);
 }
 .product-panel .home-quick:hover { background:var(--accent-soft); color:var(--accent-ink); }
-.master-home-mode>.home-continuation {
-  margin-block:var(--space-16) var(--space-36);
+.master-home-mode>.home-continuation,.master-dashboard-mode>.home-continuation {
+  margin-block:var(--space-16) var(--space-24);
   padding:var(--space-12) var(--space-16);
   background:var(--surface2);
   border:1px solid var(--border-soft);
@@ -151,7 +151,7 @@
 .home-continuation progress { grid-column:1; grid-row:2; width:min(100%,360px); height:4px; accent-color:var(--primary); }
 .home-continuation button { grid-column:2; grid-row:1 / span 2; color:var(--accent-ink); font-size:var(--type-small); }
 
-.product-panel>.workspace-library,.dashboard-overview>.workspace-library {
+.product-panel>.workspace-library,.home-library-layout>.workspace-library,.dashboard-overview>.workspace-library {
   position:relative;
   height:auto;
   margin:var(--space-32) 0 0;
@@ -161,7 +161,7 @@
   border-radius:0;
   background:transparent;
 }
-.product-panel>.workspace-library>h2,.dashboard-overview>.workspace-library>h2 {
+.product-panel>.workspace-library>h2,.home-library-layout>.workspace-library>h2,.dashboard-overview>.workspace-library>h2 {
   position:static;
   width:auto;
   height:auto;
@@ -170,11 +170,16 @@
   margin:0;
   font-size:var(--type-title);
 }
-.home-library>h2 { padding-inline-end:108px; }
+.home-library-layout {
+  display:grid;
+  align-items:start;
+  gap:var(--space-16);
+  margin-block-start:var(--space-24);
+  border-block-start:1px solid var(--border);
+}
+.home-library-layout>.workspace-library { margin:0; border:0; }
+.home-library-layout>.home-secondary-tools { margin:0; }
 .manage-folders {
-  position:absolute;
-  inset-block-start:var(--space-12);
-  inset-inline-end:0;
   display:inline-flex;
   align-items:center;
   min-height:var(--control-height);
@@ -208,18 +213,21 @@
   padding-block:var(--space-24) 0;
   border:0;
 }
-.master-dashboard-mode>.dashboard-summary {
+.dashboard-planning-column>.dashboard-summary {
   display:grid;
-  grid-template-columns:repeat(4,minmax(0,1fr));
-  gap:var(--space-12);
-  margin:0 0 var(--space-16);
+  grid-column:1/-1;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:var(--space-8);
+  margin:0;
 }
 .master-dashboard-mode .dashboard-summary>a {
   display:flex;
   align-items:center;
   gap:var(--space-12);
-  min-height:76px;
-  padding:var(--space-12);
+  min-height:64px;
+  min-width:0;
+  padding:var(--space-8);
+  overflow-wrap:anywhere;
   background:var(--surface);
   border:1px solid var(--border-soft);
   border-radius:var(--radius-card);
@@ -238,7 +246,7 @@
 .dashboard-stat-icon svg { width:22px; height:22px; }
 .dashboard-summary>a:nth-child(2) .dashboard-stat-icon { background:var(--review-amber-soft); color:var(--review-amber); }
 .dashboard-summary>a:nth-child(3) .dashboard-stat-icon { background:var(--accent-soft); color:var(--accent-ink); }
-.master-dashboard-mode>.dashboard-level {
+.dashboard-planning-column>.dashboard-level {
   height:auto;
   margin:0;
   padding:var(--space-16) var(--space-20);
@@ -307,7 +315,8 @@
 }
 
 @media(min-width:1100px) {
-  .dashboard-overview { grid-template-columns:minmax(0,1fr) minmax(250px,.44fr); align-items:start; }
+  .home-library-layout,.dashboard-overview { grid-template-columns:minmax(0,1fr) minmax(19rem,.52fr); align-items:start; }
+  .home-library-layout>.home-secondary-tools { margin-block-start:var(--space-20); }
   .dashboard-planning-column { grid-template-columns:minmax(0,1fr); }
   .dashboard-overview>.dashboard-resources { border:0; padding-block-start:0; }
 }
@@ -326,7 +335,6 @@
   .workspace-library .master-filters select { flex:1 1 auto; }
   .workspace-library .master-library { grid-template-columns:minmax(0,1fr); }
   .notes-collection .master-library.list .note-footer time { display:none; }
-  .master-dashboard-mode>.dashboard-summary { grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-8); }
   .master-dashboard-mode .dashboard-summary>a { gap:var(--space-8); padding:var(--space-8); min-height:64px; }
   .dashboard-stat-icon { width:32px; height:32px; border-radius:var(--radius-control); }
   .dashboard-stat-icon svg { width:17px; height:17px; }

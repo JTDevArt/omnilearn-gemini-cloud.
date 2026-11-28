@@ -39,6 +39,12 @@ test('real routes and official SDK preserve safe failure classification and boun
   ]) await t.test(mode,async()=>{
     const f=await fixture(mode);
     try {
+      if (mode === 'success') {
+        const oversized = await post(f, '/api/chat', { message: 'a'.repeat(8001) });
+        assert.equal(oversized.status, 413);
+        assert.equal((await oversized.json()).code, 'MESSAGE_TOO_LONG');
+        assert.equal(f.calls(), 0);
+      }
       const route=mode==='malformed'?'/api/study':'/api/chat';
       const body=mode==='malformed'?{task:'cards',count:1,topic:'Geometry',sessionId:'http-test'}:{message:'Explain a radius',sessionId:'http-test',...(mode==='citation'?{material,scope:'document'}:{})};
       for(let i=0;i<2;i++) {

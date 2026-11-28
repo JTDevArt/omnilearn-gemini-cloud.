@@ -1,7 +1,7 @@
 {
-  "uiBuild": "omnilearn-v19-candidate-1",
+  "uiBuild": "omnilearn-recovery-candidate-1",
   "sourceCommit": null,
-  "baseCommit": "e11fdca7862371cd2a07db94b7662804e1c31360",
-  "design": "Study recovery, product loading, and privacy controls",
+  "baseCommit": "1411bfca4c0a12dfd4814fd84b45b90ec2c7a66c",
+  "design": "Tutor-first Home, library-first Dashboard, and a guided Landing",
   "status": "candidate"
 }

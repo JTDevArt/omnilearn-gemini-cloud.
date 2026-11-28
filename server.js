@@ -1118,11 +1118,18 @@ app.post('/api/source/analyze', aiLimiter, async (req, res, next) => {
 
 app.post('/api/chat', aiLimiter, async (req, res, next) => {
   try {
-    const message = asText(req.body?.message, 8000);
+    const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
     if (!message) {
       throw createApiError('Tulis pertanyaan terlebih dahulu.', {
         status: 400,
         code: 'EMPTY_MESSAGE',
+        stage: 'chat-validate'
+      });
+    }
+    if (message.length > 8000) {
+      throw createApiError('Pertanyaan melebihi 8.000 karakter. Bagi menjadi beberapa pertanyaan.', {
+        status: 413,
+        code: 'MESSAGE_TOO_LONG',
         stage: 'chat-validate'
       });
     }

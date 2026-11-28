@@ -289,6 +289,29 @@
       document.body.append(dialog);
       dialog.showModal();
     }
+    function continuation() {
+      const source = sources.filter(item => item.text?.trim())
+        .sort((a,b) => (b.lastOpenedAt || b.createdAt) - (a.lastOpenedAt || a.createdAt))[0];
+      if (!source) return;
+      const chapters = source.journey?.chapters || [];
+      const done = chapters.filter(chapter => source.completedChapters?.includes(chapter.id)).length;
+      const active = chapters.find(chapter => chapter.id === source.activeChapter);
+      const title = escape(lessonTitle(source));
+      const detail = escape(active?.title || source.subject || 'Bab belum disusun');
+      const progress = chapters.length
+        ? '<progress aria-label="Progres '+title+'" value="'+done+'" max="'+chapters.length+'"></progress>'
+        : '';
+      const panel = section('Terakhir dibuka', window.OmniHtml.fragment(
+        '<article><div class="resume-copy"><h3>'+title+'</h3><p>'+detail+
+        (chapters.length ? ' · '+done+'/'+chapters.length+' bab selesai' : '')+
+        '</p></div>'+progress+'<button type="button" data-resume="'+escape(source.id)+'">Lanjutkan belajar</button></article>'
+      ));
+      panel.classList.add('home-continuation');
+      panel.querySelector('[data-resume]').onclick = () => {
+        if (!api.selectSource(source.id)) return;
+        api.navigate(api.getSource(source.id)?.text?.trim() ? 'journey' : 'sources');
+      };
+    }
     if (view === "home") {
       const hero = host.querySelector('.master-heading');
       hero.classList.add('home-hero');
@@ -303,7 +326,7 @@
       chat.setAttribute('aria-label', 'Tutor AI');
       chat.innerHTML = `<form class="home-composer master-composer">
         <label class="home-input-label" for="homeQuestion">Pertanyaan untuk tutor</label>
-        <textarea id="homeQuestion" placeholder="Tanya AI apa saja…" required maxlength="12000" rows="2"></textarea>
+        <textarea id="homeQuestion" placeholder="Contoh: Mengapa bulan terlihat berubah bentuk?" required maxlength="8000" rows="2"></textarea>
         <div class="home-composer-actions">
           <button type="button" data-record-audio><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11a6 6 0 0 0 12 0m-6 6v4m-3 0h6"/></svg>Rekam</button>
           <button type="button" data-upload><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M5 15v5h14v-5"/></svg>Unggah</button>
@@ -381,27 +404,14 @@
       ].map(([route,label,icon])=>'<button class="home-quick" data-open="'+route+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icon+'</svg>'+label+'</button>').join('')+'</div>'));
       quick.className = 'home-quick-section';
       tools.append(quick);
-      chat.append(tools);
-      const ordered=[...sources].sort((a,b)=>(b.lastOpenedAt||b.createdAt)-(a.lastOpenedAt||a.createdAt));
-      const resume=event=>{
-        const id=event.target.closest('[data-resume]')?.dataset.resume;
-        if(id && api.selectSource(id))api.navigate(api.getSource(id)?.text?.trim()?'journey':'sources');
-      };
-      const continueHtml=ordered.filter(s=>s.text?.trim()).slice(0,1).map(source=>{
-        const chapters=source.journey?.chapters||[],done=chapters.filter(c=>source.completedChapters?.includes(c.id)).length;
-        const current=chapters.find(c=>c.id===source.activeChapter);
-        return '<article>'+(chapters.length?'<progress aria-label="Progres '+escape(lessonTitle(source))+'" value="'+done+'" max="'+chapters.length+'"></progress>':'')+
-          '<div class="resume-copy"><h3>'+escape(lessonTitle(source))+'</h3><p>'+escape(current?.title||source.subject||'Bab belum disusun')+(chapters.length?' · '+done+'/'+chapters.length+' bab selesai':'')+'</p></div>'+
-          '<button data-resume="'+escape(source.id)+'">Lanjutkan belajar</button></article>';
-      }).join('');
-      if (continueHtml) {
-        const continuation = section('Lanjutkan belajar', window.OmniHtml.fragment(continueHtml));
-        continuation.classList.add('home-continuation');
-        continuation.onclick = resume;
-      }
+      continuation();
       const collection = library(false, 'Catatan belajarmu');
       collection.classList.add('home-library', 'workspace-library');
       collection.querySelector('h2').insertAdjacentHTML('afterend', '<a class="manage-folders" href="/dashboard?view=subjects" data-view="subjects">Kelola folder</a>');
+      const shelf = document.createElement('div');
+      shelf.className = 'home-library-layout';
+      shelf.append(collection, tools);
+      host.append(shelf);
       pick.onclick = () => openSourcePicker(pick, source => {
         showSource(source);
         context.querySelector('span').textContent = 'Sumber percakapan';
@@ -421,6 +431,7 @@
       host.querySelector('.master-heading p').textContent=summary.answered
         ? summary.answered+' jawaban kuis tersimpan'+(summary.accuracy===null?'':' · '+summary.accuracy+'% benar')
         : 'Progres belajar dan materi tersimpan.';
+      continuation();
       const summaryItems = [
         [dashboard.notes, 'Catatan ditulis', 'notes', 'M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5'],
         [summary.streak, 'Hari beruntun', 'streaks', 'M12 3c1 5 6 6 6 11a6 6 0 1 1-12 0c0-3 2-5 3-6 0 3 1 4 3 4 1-3 1-6 0-9Z'],
@@ -448,8 +459,15 @@
       section('Aktivitas terbaru', window.OmniHtml.fragment(dashboard.recent.length ? `<ul class="dashboard-activity">${dashboard.recent.map(event=>`<li><span><strong>${escape(({lesson:'Pelajaran',quiz:'Kuis',review:'Flashcard',note:'Catatan'})[event.type] || 'Aktivitas')}</strong><span>${escape(event.topic || 'Belajar')}</span></span><time datetime="${escape(event.day)}">${escape(event.day)}</time></li>`).join('')}</ul>` : '<p class="master-empty">Belum ada aktivitas. Mulai belajar untuk melihat progresmu.</p>')).classList.add('dashboard-recent');
       const planning = document.createElement('aside');
       planning.className = 'dashboard-planning-column';
-      planning.setAttribute('aria-label', 'Fokus dan aktivitas');
-      planning.append(timer, host.querySelector('.dashboard-weekly'), host.querySelector('.dashboard-recent'));
+      planning.setAttribute('aria-label', 'Progres, fokus, dan aktivitas');
+      const stats = host.querySelector('.dashboard-summary');
+      planning.append(stats, level, timer, host.querySelector('.dashboard-weekly'), host.querySelector('.dashboard-recent'));
+      const subjectsLink = document.createElement('a');
+      subjectsLink.className = 'manage-folders';
+      subjectsLink.href = '/dashboard?view=subjects';
+      subjectsLink.dataset.view = 'subjects';
+      subjectsLink.textContent = dashboard.subjects ? dashboard.subjects + ' mata pelajaran' : 'Kelola mata pelajaran';
+      collection.querySelector('h2').after(subjectsLink);
       const overview = document.createElement('div');
       overview.className = 'dashboard-overview';
       overview.append(collection, planning);

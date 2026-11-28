@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Dari materi ke pemahaman: baca bab, tanya tutor AI, dan latihan dari sumber belajarmu di OmniLearn AI.">
   <meta name="theme-color" content="#0b1220">
-  <title>OmniLearn AI — Pahami materi, lanjutkan belajarmu</title>
+  <title>OmniLearn AI | Ruang belajar dari materimu</title>
   <script src="/theme.js"></script>
   <link rel="stylesheet" href="/fonts.css">
   <link rel="stylesheet" href="/design-system.css">
   <link rel="stylesheet" href="/landing.css">
 </head>
-<body class="landing" data-ui-build="omnilearn-v19-candidate-1">
+<body class="landing" data-ui-build="omnilearn-recovery-candidate-1">
   <a class="landing-skip" href="#utama">Lewati navigasi</a>
   <header class="landing-header">
     <div class="landing-header-inner landing-width">
@@ -32,39 +32,34 @@
   </header>
   <main id="utama" tabindex="-1">
     <section class="landing-hero" aria-labelledby="hero-title">
-      <div class="landing-width">
+      <div class="landing-width landing-hero-layout">
         <div class="landing-hero-copy">
           <img src="/mascot.svg" width="88" height="88" alt="" fetchpriority="high">
-          <h1 id="hero-title">Pahami materi, lalu uji pemahamanmu.</h1>
-          <p>Bawa sumbermu sendiri atau mulai dengan pertanyaan. Ubah percakapan tutor menjadi bab, simpan catatan, dan lanjutkan dengan latihan.</p>
+          <h1 id="hero-title">Ubah pertanyaanmu jadi materi belajar.</h1>
+          <p>Tanya tutor tentang topik atau dokumenmu. Tinjau jawabannya, susun bab, lalu simpan materi untuk dibaca dan dilatih lagi.</p>
           <div class="landing-hero-actions">
             <a class="landing-button landing-button-primary" href="/dashboard?view=home">Mulai belajar</a>
             <a class="landing-button landing-button-secondary" href="#cara-kerja">Lihat cara kerjanya</a>
           </div>
         </div>
-        <div class="landing-study">
-          <div class="landing-product-preview">
+        <figure class="landing-product-preview">
             <a href="/dashboard?view=home" class="landing-preview-composer" aria-label="Buka beranda belajar OmniLearn">
-              <img src="/assets/home-preview-v153.webp" width="1056" height="660" alt="Beranda OmniLearn dengan kolom pertanyaan, unggah materi, dan pilihan konteks jawaban">
+              <img src="/assets/home-preview-v153.webp" width="1056" height="660" fetchpriority="high" alt="Beranda OmniLearn dengan kolom pertanyaan, unggah materi, dan pilihan konteks jawaban">
             </a>
-          </div>
-          <section class="landing-route" aria-labelledby="landing-route-title">
-            <h2 id="landing-route-title">Dari sumber ke latihan</h2>
-            <ol>
-              <li><a href="/dashboard?view=sources"><span class="landing-step-number" aria-hidden="true">1</span><span><strong>Tambahkan materi</strong><small>Dokumen, gambar, audio, atau transkrip.</small></span><span class="landing-step-arrow" aria-hidden="true">›</span></a></li>
-              <li><a href="/dashboard?view=journey"><span class="landing-step-number" aria-hidden="true">2</span><span><strong>Pelajari per bab</strong><small>Tinjau teks dan judul sebelum belajar.</small></span><span class="landing-step-arrow" aria-hidden="true">›</span></a></li>
-              <li><a href="/dashboard?view=quiz"><span class="landing-step-number" aria-hidden="true">3</span><span><strong>Kerjakan kuis</strong><small>Latih ingatan dan baca pembahasannya.</small></span><span class="landing-step-arrow" aria-hidden="true">›</span></a></li>
-            </ol>
-          </section>
-        </div>
+          <figcaption>Cuplikan ruang belajar dari versi sebelumnya.</figcaption>
+        </figure>
       </div>
     </section>
 
     <section class="landing-section landing-width landing-demo" id="cara-kerja" aria-labelledby="workflow-title" tabindex="-1">
       <div class="landing-section-heading">
         <h2 id="workflow-title">Lihat bagaimana materimu dipakai.</h2>
-        <p>Rekaman versi sebelumnya memperlihatkan cara mengunggah sumber dan membuat kuis. Periksa teks hasil OCR sebelum belajar.</p>
-        <a class="landing-button landing-button-secondary" href="/dashboard?view=sources">Coba dengan materimu</a>
+        <p>Rekaman versi sebelumnya memperlihatkan cara mengunggah sumber dan membuat kuis.</p>
+        <ol class="landing-route">
+          <li><a href="/dashboard?view=sources">Tambahkan sumber</a><span>Periksa teks yang terbaca.</span></li>
+          <li><a href="/dashboard?view=journey">Baca per bab</a><span>Tinjau judul dan isi sebelum belajar.</span></li>
+          <li><a href="/dashboard?view=quiz">Kerjakan kuis</a><span>Uji ingatan dan baca pembahasan.</span></li>
+        </ol>
       </div>
       <div>
         <video id="productDemo" playsinline controls preload="none" width="1280" height="800" poster="/assets/demo-poster.jpg" aria-label="Demonstrasi alur belajar OmniLearn">

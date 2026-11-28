@@ -79,6 +79,16 @@ test('analysis requires exact evidence, literal formulas and valid dependency re
     );
   }
 });
+test('a source with only a verbal relationship admits a definition and rejects a derived equation', () => {
+  const prose = '[Page 1]\nThe diameter is twice the radius.';
+  const prompt = buildAnalysisPrompt(prose);
+  assert.match(prompt, /"formula":""/);
+  assert.match(prompt, /Do not convert a verbal relationship into symbolic notation/);
+  const blueprint = valid(prose);
+  assert.equal(validateBlueprint(blueprint, prose).concepts[0].formula, '');
+  blueprint.concepts[0].formula = 'd = 2r';
+  assert.throws(() => validateBlueprint(blueprint, prose), { code: 'INVALID_BLUEPRINT' });
+});
 test('gate rejects omitted source sections and unsupported partial extraction', async () => {
   const source = text.repeat(80);
   const data = valid(source);

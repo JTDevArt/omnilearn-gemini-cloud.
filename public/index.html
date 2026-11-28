@@ -29,7 +29,7 @@
 <link rel="stylesheet" href="/exam-workspace.css">
 <link rel="stylesheet" href="/app.css">
 </head>
-<body data-ui-build="omnilearn-v19-candidate-1">
+<body data-ui-build="omnilearn-recovery-candidate-1">
 <section class="app-startup" id="appStartup" aria-label="Mulai OmniLearn">
   <strong class="app-startup-brand" aria-label="OmniLearn"><span aria-hidden="true">✳</span> omni<span>learn</span></strong>
   <p id="appStartupStatus" role="status">Membuka ruang belajar…</p>
@@ -138,9 +138,8 @@
     <div class="task-options" id="cardsOptions">
       <label for="cardsCount">Jumlah kartu</label>
       <select id="cardsCount">
+        <option value="5">5 Kartu</option>
         <option value="10" selected>10 Kartu</option>
-        <option value="12">12 Kartu</option>
-        <option value="15">15 Kartu</option>
       </select>
       <button class="tool-action" id="regenCardsBtn" type="button">Buat Deck Baru</button>
       <span>Klik kartu untuk membalik · Tandai "Sudah paham" atau "Perlu diulang".</span>
@@ -148,7 +147,7 @@
     <div class="task-options" id="taskOptions"><label for="targetLanguage">Terjemahkan ke</label><select id="targetLanguage"><option>Bahasa Inggris</option><option>Bahasa Indonesia</option><option>Bahasa Melayu</option><option>Bahasa Arab</option><option>Bahasa Jepang</option><option>Bahasa Korea</option><option>Bahasa Mandarin</option><option>Bahasa Spanyol</option><option>Bahasa Prancis</option><option>Bahasa Jerman</option></select><button class="tool-action" id="regenTranslateBtn" type="button">Terjemahkan</button><span>Gunakan materi yang diunggah atau teks di kolom pertanyaan.</span></div>
     <div class="tool-output" id="toolOutput"><h4>Kita mulai dari yang kamu butuhkan.</h4><p class="placeholder">Tulis pertanyaan dengan bahasamu sendiri, atau unggah materi supaya kita bisa membahasnya bersama.</p><div class="key-points"><span>Tanya apa saja</span><span>Belajar bertahap</span><span>Latihan dari materi</span></div></div>
     <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
-    <form class="chat-row" id="chatForm"><input id="chatInput" placeholder="Tanyakan apa saja tentang materi atau topikmu…" aria-label="Tulis pertanyaan" autocomplete="off"><button id="sendButton" aria-label="Kirim pertanyaan">↑</button></form>
+    <form class="chat-row" id="chatForm"><input id="chatInput" placeholder="Tanyakan apa saja tentang materi atau topikmu…" aria-label="Tulis pertanyaan" maxlength="8000" autocomplete="off"><button id="sendButton" aria-label="Kirim pertanyaan">↑</button></form>
     <div class="tool-actions"><button class="tool-action" id="clearChat">Hapus chat</button><button class="tool-action" id="copyOutput">Salin hasil</button><span id="chatRequestActions"><button type="button" id="cancelChat" hidden>Batalkan jawaban</button><button type="button" id="retryChat" hidden>Coba pertanyaan lagi</button></span><span class="small-muted" id="chatFeedback" role="status"></span></div>
    </div>
   </div>

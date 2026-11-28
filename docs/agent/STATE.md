@@ -1,4 +1,16 @@
-# OmniLearn V19 state
+# OmniLearn recovery state
+
+## 28 November 2026
+
+Started from `main` at `1411bfca4c0a12dfd4814fd84b45b90ec2c7a66c`, with a clean isolated checkout. The rollback ref is `backup/omnilearn-recovery-1411bfca`. The candidate identifies itself as `omnilearn-recovery-candidate-1`.
+
+- Landing places the existing product capture beside the main CTA and labels it as an earlier version. Home separates the tutor, saved material and study tools. Dashboard presents the last opened material and searchable library before progress.
+- A public smoke on the deployed V18 build gave HTTP 200 for a general Gemini answer. Grounded chat failed at source analysis with HTTP 422 `INVALID_BLUEPRINT`. A separate analysis of the same synthetic source returned “Rumus analisis tidak ditemukan persis pada sumber.” The candidate explicitly instructs Gemini to leave a formula field empty for prose-only relations and still rejects derived formulas in validation.
+- Chat preserves an 8,000-character limit across both forms and the HTTP route. An oversized question produces HTTP 413 before inference. Flashcard generation in the UI offers 5 or 10 cards. Existing stored decks remain readable.
+- Local lint, build and 198 Node tests passed. Browser fixtures passed chat-to-material, saved chapters, five quiz types using local grading, flashcard navigation, map editing, notes, upload, recovery and IndexedDB isolation. The study and startup tests now wait for their real asynchronous transitions. A separate Chrome and axe sweep found no overflow or automated AA violations in 24 page, width and theme combinations.
+- The production gate is open. This environment has no Gemini or Firebase credential for candidate verification and no deployment access. Google Sign-In and cloud account deletion remain unimplemented. Versioned consent and legal publication require approved policy and retention details. Both Pelajarin recordings are unverified.
+
+## Historical V19 state
 
 Updated 21 November 2026. Work branch `codex/omnilearn-v19` starts from verified remote `main` at `e11fdca7862371cd2a07db94b7662804e1c31360`. Verified product commit `7883a79`, candidate marker `omnilearn-v19-candidate-1`. Check `git status --short --branch` and `git rev-parse HEAD` before resuming.
 
