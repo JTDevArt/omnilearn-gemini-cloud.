@@ -32,6 +32,54 @@ try {
  await page.getByRole('button',{name:'Urungkan',exact:true}).click();assert.equal(await page.getByRole('textbox',{name:'Judul node',exact:true}).inputValue(),'Cells');await page.getByRole('button',{name:'Ulangi',exact:true}).click();
  const downloadPromise=page.waitForEvent('download');await page.locator('dialog').getByRole('button',{name:'Ekspor JSON',exact:true}).click();assert.match((await downloadPromise).suggestedFilename(),/mindmap.json/);await page.getByRole('button',{name:'Tutup',exact:true}).click();await nav('note-editor');await nav('map');await page.getByRole('button',{name:'▾ Edited map',exact:true}).waitFor();
  await nav('quiz');await page.locator('#regenQuizBtn').click();await page.locator('[data-opt=A]').click();await page.locator('#quizSubmitBtn').click();await page.locator('.quiz-feedback-box.is-correct').waitFor();await page.locator('#quizNextBtn').click();await nav('note-editor');await nav('quiz');assert.match(await page.locator('.quiz-question-title').textContent(),/2/);
+
+ // One correct and one wrong answer: keep the original score, then retry only the mistake.
+ await page.locator('[data-opt=B]').click();
+ await page.locator('#quizSubmitBtn').click();
+ await page.locator('#quizNextBtn').click();
+ const score=page.locator('.quiz-score-big');
+ assert.match(await score.textContent(),/1 \/ 2/);
+ assert.equal(await page.getByRole('button',{name:'Bahas kesalahan soal 2',exact:true}).count(),1);
+ await page.evaluate(()=>OmniProduct.setChatScope('general'));
+ let mistakeChat;
+ const mistakeRoute=async route=>{
+  mistakeChat=route.request().postDataJSON();
+  await route.fulfill({json:{answer:'Let’s review the source.',model:'fixture-model'}});
+ };
+ await page.route('**/api/chat',mistakeRoute);
+ await page.getByRole('button',{name:'Bahas kesalahan soal 2',exact:true}).click();
+ const prompt=page.locator('#chatInput');
+ assert.match(await prompt.inputValue(),/What is a cell\? 2.*Jawabanku: Stone.*Kunci kuis: Unit of life/);
+ assert.equal(await prompt.evaluate(el=>el===document.activeElement),true);
+ assert.equal(mistakeChat,undefined);
+ await page.evaluate(()=>OmniProduct.setChatScope('general'));
+ await page.locator('#sendButton').click();
+ await page.getByText(/Draf kuis ini memakai sumber berbeda/).waitFor();
+ assert.equal(mistakeChat,undefined);
+ await page.evaluate(()=>OmniProduct.setChatScope('document'));
+ await page.locator('#sendButton').click();
+ await page.locator('#chatMessages').getByText('Let’s review the source.',{exact:true}).waitFor();
+ assert.equal(mistakeChat.materialId,id);
+ assert.equal(mistakeChat.sourceVersion,1);
+ await page.unroute('**/api/chat',mistakeRoute);
+ await nav('quiz');
+ const generationCalls=requests.length;
+ await page.getByRole('button',{name:'Latih lagi',exact:true}).click();
+ assert.match(await page.locator('.quiz-question-title').textContent(),/What is a cell\? 2/);
+ await page.locator('[data-opt=A]').click();
+ await page.locator('#quizSubmitBtn').click();
+ await page.locator('#quizNextBtn').click();
+ assert.match(await score.textContent(),/1 \/ 1/);
+ await page.getByText('Hasil kuis awal: 1 / 2 benar.',{exact:true}).waitFor();
+ assert.equal(requests.length,generationCalls);
+ await page.evaluate(()=>OmniProduct.persistAsync());
+ await page.reload();
+ await page.getByRole('heading',{name:'Hasil latihan ulang',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Kembali ke hasil awal',exact:true}).click();
+ assert.match(await score.textContent(),/1 \/ 2/);
+ await page.getByRole('button',{name:'Lihat hasil latihan',exact:true}).click();
+ assert.match(await score.textContent(),/1 \/ 1/);
+ await page.getByRole('button',{name:'Kembali ke hasil awal',exact:true}).click();
  for(const type of ['truefalse','blanks','ordering','matching']) {
   await page.locator('#quizQuestionType').selectOption(type);await page.locator('#regenQuizBtn').click();await page.locator('.v4-quiz').waitFor();await page.waitForFunction(()=>!busy);
   if(type==='truefalse')await page.locator('[name=v4answer][value=true]').check();
