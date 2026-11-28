@@ -410,7 +410,7 @@ async function generateText({
 }
 
 const sourceIntelligence = new SourceIntelligence({
-  generate: ({ prompt, signal, text }) => generateText({ contents: prompt, systemInstruction: SYSTEM_INSTRUCTION + '\nTASK: Analyze source content into the requested canonical JSON blueprint. No browsing or external-research claims.', responseMimeType: 'application/json', thinkingLevel: ThinkingLevel.LOW, maxOutputTokens: 9000, timeoutMs: 55000, signal, stage: 'source-analysis', sourceContext: text, validateOutput: (_raw, data) => validateBlueprint(data, text) })
+  generate: ({ prompt, signal, text }) => generateText({ contents: prompt, systemInstruction: SYSTEM_INSTRUCTION + '\nTASK: Analyze source content into the requested canonical JSON blueprint. No browsing or external-research claims.', responseMimeType: 'application/json', thinkingLevel: ThinkingLevel.LOW, maxOutputTokens: 9000, timeoutMs: 55000, signal, stage: 'source-analysis', sourceContext: text, validateOutput: (_raw, data) => validateBlueprint(data, text, { omitUnmatchedFormulas: true }) })
 });
 const analysisPruner = setInterval(() => sourceIntelligence.prune(), 60000);
 analysisPruner.unref();

@@ -100,11 +100,12 @@
   font-size:var(--type-small);
 }
 .product-panel .chat-scope button[aria-pressed=true] { color:var(--accent-ink); background:var(--accent-soft); }
-.home-source-context { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-4) var(--space-8); min-width:0; font-size:var(--type-small); }
+.home-source-context, .home-source-tools { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-4) var(--space-8); min-width:0; font-size:var(--type-small); }
 .home-source-context span { color:var(--text-muted); }
 .home-source-context strong { overflow-wrap:anywhere; }
-.home-session:not(.has-source) .home-source-context strong { display:none; }
-.product-panel .home-source-context button {
+.home-source-context strong:empty, .home-source-tools[hidden] { display:none; }
+.home-source-tools { margin-block-start:var(--space-8); }
+.product-panel :is(.home-source-context,.home-source-tools) button {
   min-height:var(--control-height);
   padding:var(--space-6) var(--space-8);
   border:0;

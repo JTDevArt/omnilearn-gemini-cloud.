@@ -20,6 +20,7 @@
     quiz: ['✓', 'Kuis'],
     cards: ['▣', 'Flashcard'],
     sources: ['▤', 'Sumber'],
+    transcript: ['▷', 'Tambahkan transkrip'],
     research: ['⌕', 'Asisten riset'],
     plan: ['▦', 'Rencana belajar'],
     translate: ['文', 'Terjemahan'],
@@ -520,7 +521,7 @@
   window.OmniProduct = {
     lessonTitle,
     getSource: id => sources.find(source => source.id === id),
-    openTranscript: () => transcriptView(),
+    openTranscript: () => navigate('transcript'),
     selectSource,
     updateDashboard(mutator) { mutator({sources, profile}); return persistAsync(); },
     async renameLesson(id, title) {
@@ -545,9 +546,6 @@
       renderChatHistory(scope === 'general' ? freeChat : chatHistory);
       document.body.dataset.chatScope = scope;
       if (current === 'home') {
-        document.querySelector('.home-session')?.classList.toggle('has-source', scope === 'document');
-        const label = document.querySelector('.home-source-context span');
-        if (label) label.textContent = scope === 'document' ? 'Sumber percakapan' : 'Percakapan umum';
         document.querySelectorAll('.chat-scope [data-chat-scope]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.chatScope === scope)));
       } else if (current === 'chat') {
         const source = sources.find(s => s.id === materialId);
@@ -956,7 +954,24 @@
       return '<p class="source-empty" role="status">Tidak ada materi yang cocok. Ubah pencarian atau filter.</p>';
     if (!list.length)
       return '<div class="empty-panel"><div><h3>Mulai dari satu materi.</h3><p>Upload dokumen atau tempel transkrip. Semua alat belajar memakai sumber yang kamu pilih.</p><button class="primary" data-upload>＋ Tambah sumber</button></div><img src="/mascot.svg" width="140" height="140" alt="Maskot OmniLearn"></div>';
-    return `<div class="source-grid">${list.map((s) => `<article class="source-card"><div class="source-card-kicker"><span>${{ audio: 'Audio', video: 'Video', transcript: 'Transkrip', document: 'Dokumen' }[kind(s)]}</span><span>${html(s.subject || 'Tanpa pelajaran')}</span></div><h3>${html(lessonTitle(s))}</h3><p>${Number(s.meta?.pageCount || 1)} bagian · ${s.text.length.toLocaleString('id-ID')} karakter<br>${new Date(s.createdAt).toLocaleDateString('id-ID')}</p><p class="subject-tag">${s.meta?.uploadState && s.meta.uploadState !== 'completed' ? 'Ekstraksi belum selesai; file asli tersimpan jika tersedia' : s.meta?.partialRead || s.meta?.truncated ? 'Teks sebagian; periksa sumber asli' : 'Teks siap dipakai'}</p><details class="source-original"><summary>Sumber asli</summary><p>${html(s.name)}</p><div class="panel-actions"><button data-source="${html(s.id)}" data-action="preview">Pratinjau</button><button data-source="${html(s.id)}" data-action="download">Unduh teks</button></div></details><div class="panel-actions"><button data-source="${html(s.id)}" data-action="rename">Ubah judul</button><button data-source="${html(s.id)}" data-action="chat">Buka</button></div><details class="source-card-tools"><summary>Alat belajar &amp; kelola</summary><div class="panel-actions"><button data-source="${html(s.id)}" data-action="summary">Ringkas</button><button data-source="${html(s.id)}" data-action="quiz">Kuis</button><button data-source="${html(s.id)}" data-action="cards">Kartu</button><button data-source="${html(s.id)}" data-action="map">Mindmap</button><button data-source="${html(s.id)}" data-action="delete">Hapus</button></div></details></article>`).join('')}</div>`;
+    return `<div class="source-grid">${list.map((s) => {
+      const sourceId = html(s.id);
+      const hasChapters = Boolean(s.journey?.chapters?.length);
+      const canStudy = hasChapters || s.text.trim();
+      return `<article class="source-card">
+        <div class="source-card-kicker"><span>${{ audio: 'Audio', video: 'Video', transcript: 'Transkrip', document: 'Dokumen' }[kind(s)]}</span><span>${html(s.subject || 'Tanpa pelajaran')}</span></div>
+        <h3>${html(lessonTitle(s))}</h3>
+        <p>${Number(s.meta?.pageCount || 1)} bagian · ${s.text.length.toLocaleString('id-ID')} karakter<br>${new Date(s.createdAt).toLocaleDateString('id-ID')}</p>
+        <p class="subject-tag">${s.meta?.uploadState && s.meta.uploadState !== 'completed' ? 'Ekstraksi belum selesai; file asli tersimpan jika tersedia' : s.meta?.partialRead || s.meta?.truncated ? 'Teks sebagian; periksa sumber asli' : 'Teks siap dipakai'}</p>
+        <details class="source-original"><summary>Sumber asli</summary><p>${html(s.name)}</p><div class="panel-actions"><button data-source="${sourceId}" data-action="preview">Pratinjau</button><button data-source="${sourceId}" data-action="download">Unduh teks</button></div></details>
+        <div class="panel-actions">
+          ${canStudy ? `<button data-source="${sourceId}" data-action="journey">${hasChapters ? 'Baca materi' : 'Susun bab'}</button>` : ''}
+          <button data-source="${sourceId}" data-action="chat">Buka tutor</button>
+          <button data-source="${sourceId}" data-action="rename">Ubah judul</button>
+        </div>
+        <details class="source-card-tools"><summary>Alat belajar &amp; kelola</summary><div class="panel-actions"><button data-source="${sourceId}" data-action="summary">Ringkas</button><button data-source="${sourceId}" data-action="quiz">Kuis</button><button data-source="${sourceId}" data-action="cards">Kartu</button><button data-source="${sourceId}" data-action="map">Mindmap</button><button data-source="${sourceId}" data-action="delete">Hapus</button></div></details>
+      </article>`;
+    }).join('')}</div>`;
   }
   function sourcesView(home = false, query = '') {
     panel.innerHTML = window.OmniHtml.sanitize(`<h1>${home ? 'Mau belajar apa hari ini?' : 'Pustaka sumbermu'}</h1><p>Dokumen dan transkrip tersimpan di perangkat ini.</p><section class="source-inventory" aria-labelledby="sourceInventoryHeading"><h2 id="sourceInventoryHeading">Sumber tersimpan</h2><div id="sourceResults">${sourceCards(query)}</div></section><div class="panel-actions"><button data-explorer>Jelajahi bidang ilmu</button><button data-free-chat data-open="chat">Tanya tanpa dokumen</button></div>`);
@@ -1504,6 +1519,7 @@
     if (view === 'learn' && selected?.journey?.chapters?.length)
       window.OmniJarvis?.renderJourney(panel, window.OmniProduct);
     else if (view === 'learn' || view === 'sources') sourcesView(view === 'learn');
+    if (view === 'transcript') transcriptView();
     if (view === 'note-editor') notesView();
     if (view === 'settings') settingsView();
     if (view === 'podcast') podcastView();
@@ -1890,10 +1906,10 @@
       ).join(',');
       $('materialFile').click();
     }
-    if (button.hasAttribute('data-transcript')) transcriptView();
+    if (button.hasAttribute('data-transcript')) navigate('transcript');
     if (button.dataset.inputKind) {
       const kind = button.dataset.inputKind;
-      if (kind === 'youtube') transcriptView();
+      if (kind === 'youtube') navigate('transcript');
       else {
         const input = $('materialFile');
         input.accept =

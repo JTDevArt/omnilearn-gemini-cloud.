@@ -93,7 +93,7 @@ async function run() {
   let inferenceCalls=0;
   let holdInference;
   let inferenceStarted;
-  await page.route(/\/api\/(chat|generate|source\/analyze)(\?|$)/,async route=>{
+  await page.route(/\/api\/(chat|generate|study|source\/analyze)(\?|$)/,async route=>{
     inferenceCalls++;
     if (holdInference) {
       inferenceStarted();
@@ -172,25 +172,92 @@ async function run() {
   await page.reload();
   await page.locator('.home-composer').waitFor();
   assert.equal(await input.inputValue(),'Draft for navigation and refresh');
-  await page.locator('.home-secondary-tools summary').click();
-  await page.locator('[data-paste-material]').click();
+  const paste = page.getByRole('button',{name:'Tempel materi',exact:true});
+  const sourceTools = page.getByRole('navigation',{name:'Alat untuk materi aktif'});
+  assert.equal(await sourceTools.isVisible(),false);
+  await paste.focus();
+  await page.keyboard.press('Enter');
   await page.locator('dialog').waitFor();
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('dialog[open]').count(),0);
-  assert.equal(await page.locator('[data-paste-material]').evaluate(node=>node===document.activeElement),true);
+  assert.equal(await paste.evaluate(node=>node===document.activeElement),true);
   const chooser=page.waitForEvent('filechooser');
   await page.locator('.home-composer [data-upload]').click();
   await (await chooser).setFiles([]);
   assert.equal(await page.locator('.home-composer').isVisible(),true,'Canceling the file picker must keep Home visible');
   await page.locator('.home-composer [data-transcript]').click();
   await page.locator('.transcript-form').waitFor();
-  await page.keyboard.press('Escape');
-  await page.evaluate(()=>OmniProduct.navigate('home'));
+  await page.waitForURL('**/dashboard?view=transcript');
+  await page.goBack();
   await page.locator('.home-composer').waitFor();
+  assert.equal(await input.inputValue(),'Draft for navigation and refresh');
+  const callsBeforeStudy = inferenceCalls;
+  await paste.click();
+  const dialog = page.getByRole('dialog',{name:'Tempel materi'});
+  await dialog.getByLabel('Judul',{exact:true}).fill('Lingkaran');
+  const body = dialog.getByLabel('Teks sumber',{exact:true});
+  const openStudy = dialog.getByRole('button',{name:'Simpan dan buka materi'});
+  await body.fill('Pendek');
+  await openStudy.click();
+  await dialog.getByRole('status').filter({hasText:'setidaknya 20 karakter'}).waitFor();
+  await body.fill('Diameter adalah dua kali jari-jari lingkaran.');
+  await openStudy.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForURL('**/dashboard?view=journey');
+  await page.getByRole('heading',{name:'Lingkaran',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Susun jalur dari materi ini'}).waitFor();
+  await page.reload();
+  await page.getByRole('heading',{name:'Lingkaran',exact:true}).waitFor();
+  await page.evaluate(()=>OmniProduct.navigate('home'));
+  await paste.click();
+  await dialog.getByLabel('Judul',{exact:true}).fill('Membran sel');
+  await body.fill('Membran sel mengatur pertukaran zat dengan lingkungannya.');
+  await dialog.getByRole('button',{name:'Simpan materi',exact:true}).click();
+  await page.getByRole('button',{name:'Ganti materi'}).click();
+  const picker = page.getByRole('dialog',{name:'Pilih materi',exact:true});
+  await picker.getByRole('button',{name:/Lingkaran/}).click();
+  assert.equal(await input.inputValue(),'Draft for navigation and refresh');
+  assert.equal(await sourceTools.getByRole('button',{name:'Susun bab'}).evaluate(node=>node===document.activeElement),true);
+  await page.getByRole('button',{name:'Tanya umum',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'Tanya umum',exact:true}).getAttribute('aria-pressed'),'true');
+  for (const width of [360,390,1440]) {
+    await page.setViewportSize({width,height:900});
+    assert.equal(await sourceTools.isVisible(),true);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`Active material at ${width}px must fit`);
+  }
+  for (const [name,view] of [['Susun bab','journey'],['Ringkasan','summary'],['Flashcard','cards'],['Kuis','quiz'],['Mindmap','map']]) {
+    await sourceTools.getByRole('button',{name,exact:true}).click();
+    await page.waitForURL(`**/dashboard?view=${view}`);
+    assert.equal(await page.evaluate(()=>OmniProduct.getCurrentSource().name),'Lingkaran');
+    await page.goBack();
+    await sourceTools.waitFor();
+  }
+  await page.getByRole('button',{name:'YouTube',exact:true}).click();
+  await page.getByLabel('Judul materi',{exact:true}).fill('Transkrip astronomi');
+  await page.getByLabel('Isi transkrip',{exact:true}).fill('Pada gerhana Bulan, bayangan Bumi jatuh pada permukaan Bulan.');
+  await page.getByRole('button',{name:'Simpan sebagai sumber'}).click();
+  await page.getByRole('article').filter({has:page.getByRole('heading',{name:'Transkrip astronomi',exact:true})})
+    .getByRole('button',{name:'Susun bab',exact:true}).click();
+  await page.getByRole('heading',{name:'Transkrip astronomi',exact:true}).waitFor();
+  await page.evaluate(()=>OmniProduct.navigate('home'));
+  const uploadChooser = page.waitForEvent('filechooser');
+  await page.locator('.home-composer [data-upload]').click();
+  await (await uploadChooser).setFiles({
+    name:'gerak-benda.txt', mimeType:'text/plain', buffer:Buffer.from('Benda bergerak saat posisinya berubah terhadap titik acuan.'),
+  });
+  const uploadQueue = page.getByRole('region',{name:'Antrean unggahan'});
+  await uploadQueue.getByRole('textbox',{name:'Judul topik'}).fill('Gerak benda');
+  await uploadQueue.getByRole('button',{name:'Simpan judul'}).click();
+  await uploadQueue.getByText('Judul tersimpan.',{exact:true}).waitFor();
+  await uploadQueue.getByRole('button',{name:'Tinjau sumber'}).click();
+  await page.getByRole('article').filter({has:page.getByRole('heading',{name:'Gerak benda',exact:true})})
+    .getByRole('button',{name:'Susun bab',exact:true}).click();
+  await page.getByRole('heading',{name:'Gerak benda',exact:true}).waitFor();
+  assert.equal(inferenceCalls,callsBeforeStudy,'Saving, picking and opening tools must not spend AI quota');
   await page.emulateMedia({reducedMotion:'reduce'});
   assert.equal(await page.evaluate(()=>document.getAnimations().filter(a=>a.playState==='running').length),0);
   assert.deepEqual(errors,[]);
-  report.interactions='PASS: draft on failure/navigation/refresh, drawer Escape, timer start/pause/reset, paste dialog Escape/focus restoration, upload picker, YouTube transcript, reduced motion, no inference on navigation. Provider error is a fixture; microphone/live AI not tested.';
+  report.interactions='PASS: draft recovery, drawer and dialog keyboard access, timer, TXT upload, YouTube transcript, paste/save/open/reload, five source-bound tools without inference, mobile active source, reduced motion. Provider error is a fixture; microphone/live AI not tested.';
   for(const theme of ['dark','light']) for(const width of [1440,1024,768,390,360]) {
     await page.setViewportSize({width,height:900});
     await page.evaluate(value=>OmniTheme.setPreference(value),theme);

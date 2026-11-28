@@ -5,7 +5,7 @@ const base=process.env.DASHBOARD_TEST_URL || 'http://127.0.0.1:3109';
 try {
  const page=await browser.newPage(); const errors=[]; page.on('pageerror',e=>errors.push(e.message));
  await page.route('https://www.youtube-nocookie.com/**',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Player transport fixture</title>'}));
- await page.goto(base+'/dashboard?view=home'); await page.locator('.home-secondary-tools summary').click(); await page.locator('[data-paste-material]').click();
+ await page.goto(base+'/dashboard?view=home'); await page.getByRole('button',{name:'Tempel materi',exact:true}).click();
  await page.getByRole('dialog',{name:'Tempel materi'}).getByLabel('Judul',{exact:true}).fill('Biologi');
  await page.getByRole('dialog',{name:'Tempel materi'}).getByLabel('Teks sumber',{exact:true}).fill('Sel adalah unit dasar kehidupan. Sel memiliki membran.');
  await page.getByRole('button',{name:'Simpan materi',exact:true}).click();

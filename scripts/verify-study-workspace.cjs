@@ -126,7 +126,7 @@ async function run() {
   await page.getByRole('heading',{name:'Lambung dan usus',exact:true}).waitFor();
   await page.evaluate(()=>OmniProduct.navigate('home'));await page.locator('.home-source-context').waitFor();
   assert.match(await page.locator('.home-source-context').textContent(),/Pencernaan manusia/);
-  await page.locator('.home-source-context [data-open=learn]').click();
+  await page.getByRole('navigation',{name:'Alat untuk materi aktif'}).getByRole('button',{name:'Baca materi',exact:true}).click();
   await page.getByRole('heading',{name:'Lambung dan usus',exact:true}).waitFor();
   assert.equal(await page.locator('.journey-workspace .md-rendered').first().evaluate(node=>getComputedStyle(node).lineHeight),'27.2px');
   await page.evaluate(()=>OmniProduct.navigate('dashboard'));await page.locator('[data-review-due]').waitFor();

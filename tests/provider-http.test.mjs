@@ -130,6 +130,30 @@ test('only a real document constrains tutor page references', async () => {
   }
 });
 
+test('grounded chat proceeds when the provider adds an unsupported optional formula', async () => {
+  const f = await fixture('blueprint-formula');
+  const source = {
+    material: '[Page 1]\nDiameter adalah dua kali jari-jari. Contoh: jari-jari 7 cm menghasilkan diameter 14 cm.',
+    materialId: 'circle-prose', sourceVersion: 1, scope: 'document', outputLanguage: 'id',
+  };
+  try {
+    const analyze = await post(f, '/api/source/analyze', source);
+    const analysis = await analyze.json();
+    assert.equal(analyze.status, 200, JSON.stringify(analysis));
+    assert.equal(analysis.blueprint.concepts[0].formula, '');
+    assert.equal(analysis.blueprint.concepts[0].evidence.reference, '[Page 1]');
+    assert.match(analysis.blueprint.limitations.join(' '), /Rumus.*diabaikan/);
+    const chat = await post(f, '/api/chat', { ...source, message: 'Berapa diameter pada contoh?' });
+    assert.equal(chat.status, 200);
+    assert.match((await chat.json()).answer, /14 cm.*\[Page 1\]/);
+    assert.equal(f.calls(), 2);
+
+    const changed = await post(f, '/api/source/analyze', { ...source, material: '[Page 1]\nSumber tanpa kutipan pendukung.', sourceVersion: 2 });
+    assert.equal(changed.status, 422);
+    assert.equal((await changed.json()).code, 'INVALID_BLUEPRINT');
+  } finally { f.child.kill(); }
+});
+
 test('cards, mindmap and lessons use the outer JSON object even when its text contains a code block', async t => {
   for (const task of ['cards', 'map', 'journey']) await t.test(task, async () => {
     const f = await fixture(`nested-${task}`);

@@ -108,7 +108,10 @@
       );
       return;
     }
-    if (!source.journey) {
+    if (!source.journey?.chapters?.length) {
+      const title = document.createElement('h2');
+      title.textContent = api.lessonTitle(source);
+      panel.append(title);
       if (!source.text?.trim()) {
         const review = document.createElement('button');
         review.className = 'primary';

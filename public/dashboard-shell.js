@@ -207,21 +207,25 @@
       const dialog = document.createElement('dialog');
       dialog.className = 'create-material-dialog';
       dialog.setAttribute('aria-labelledby', 'createMaterialTitle');
-      dialog.append(window.OmniHtml.fragment(`<form><h2 id="createMaterialTitle">${note ? 'Buat Catatan' : 'Tempel materi'}</h2><label>Judul<input name="materialTitle" required maxlength="180" autofocus></label><label>${note ? 'Isi catatan' : 'Teks sumber'}<textarea name="materialBody" required maxlength="50000"></textarea></label><p role="status"></p><div class="panel-actions"><button class="primary" type="submit">${note ? 'Simpan catatan' : 'Simpan materi'}</button><button type="button" data-dialog-close>Batal</button></div></form>`));
+      dialog.append(window.OmniHtml.fragment(`<form><h2 id="createMaterialTitle">${note ? 'Buat Catatan' : 'Tempel materi'}</h2><label>Judul<input name="materialTitle" required maxlength="180" autofocus></label><label>${note ? 'Isi catatan' : 'Teks sumber'}<textarea name="materialBody" required maxlength="50000"></textarea></label><p role="status"></p><div class="panel-actions">${note ? '<button class="primary" type="submit">Simpan catatan</button>' : '<button class="primary" type="submit" value="study">Simpan dan buka materi</button><button type="submit" value="save">Simpan materi</button>'}<button type="button" data-dialog-close>Batal</button></div></form>`));
       document.body.append(dialog);
       dialog.showModal();
       dialog.onclose = () => { dialog.remove(); trigger.focus(); };
       dialog.querySelector('[data-dialog-close]').onclick = () => dialog.close();
       const form = dialog.querySelector('form');
+      const submitButtons = form.querySelectorAll('[type=submit]');
       form.onsubmit = async event => {
         event.preventDefault();
+        if (submitButtons[0].disabled) return;
+        const openAfterSaving = event.submitter?.value === 'study';
         const title = form.elements.materialTitle.value.trim(), text = form.elements.materialBody.value.trim();
-        const status = form.querySelector('[role=status]'), button = form.querySelector('[type=submit]');
+        const status = form.querySelector('[role=status]');
         if (!title || text.length < (note ? 1 : 20)) {
           status.textContent = note ? 'Tulis judul dan isi catatan.' : 'Tulis judul dan setidaknya 20 karakter teks sumber.';
           return;
         }
-        button.disabled = true;
+        status.textContent = 'Menyimpan materi…';
+        submitButtons.forEach(button => { button.disabled = true; });
         try {
           if (!dialog.dataset.sourceId) {
             const source = api.addSource({name:title, text, meta:{extractionMode:'paste'}});
@@ -232,18 +236,23 @@
           source.text = text;
           if (note) source.notes = text;
           await api.persistAsync();
-          if (dialog.open) {
-            dialog.close();
-            api.navigate(view, false);
+          if (!dialog.open) return;
+          if (openAfterSaving && !api.selectSource(source.id)) {
+            status.textContent = 'Materi tersimpan. Setelah proses berjalan selesai, coba buka lagi.';
+            return;
           }
-        } catch (error) { status.textContent = error.message; button.disabled = false; }
+          dialog.close();
+          if (openAfterSaving) api.navigate('journey');
+          else api.navigate(view, false);
+        } catch (error) { status.textContent = error.message; }
+        finally { submitButtons.forEach(button => { button.disabled = false; }); }
       };
     }
     function openSourcePicker(trigger, onSelect) {
       const dialog = document.createElement('dialog');
       dialog.className = 'create-material-dialog home-source-picker';
       dialog.setAttribute('aria-labelledby', 'homeSourcePickerTitle');
-      dialog.append(window.OmniHtml.fragment('<h2 id="homeSourcePickerTitle">Pilih sumber untuk tutor</h2><label>Cari sumber<input type="search" autofocus></label><p role="status"></p><ul class="source-picker-results"></ul><div class="panel-actions"><button type="button" data-picker-close>Batal</button><button type="button" data-open="sources">Buka pustaka sumber</button></div>'));
+      dialog.append(window.OmniHtml.fragment('<h2 id="homeSourcePickerTitle">Pilih materi</h2><label>Cari sumber<input type="search" autofocus></label><p role="status"></p><ul class="source-picker-results"></ul><div class="panel-actions"><button type="button" data-picker-close>Batal</button><button type="button" data-open="sources">Buka pustaka sumber</button></div>'));
       const search = dialog.querySelector('input');
       const status = dialog.querySelector('[role=status]');
       const results = dialog.querySelector('ul');
@@ -338,19 +347,33 @@
           <button type="button" data-chat-scope="general">Tanya umum</button>
           <button type="button" data-chat-scope="document">Berdasarkan materi</button>
         </fieldset>
-      <div class="home-source-context"><span></span><strong></strong><button type="button" data-choose-source aria-haspopup="dialog"></button><button type="button" data-open="learn" hidden>Baca materi</button></div>
-      </div></form>`;
+      <div class="home-source-context"><span></span><strong></strong><button type="button" data-choose-source aria-haspopup="dialog"></button><button type="button" data-paste-material aria-haspopup="dialog">Tempel materi</button></div>
+      </div></form>
+      <nav class="home-source-tools" aria-label="Alat untuk materi aktif" hidden>
+        <button type="button" data-open="journey">Susun bab</button>
+        <button type="button" data-open="summary">Ringkasan</button>
+        <button type="button" data-open="cards">Flashcard</button>
+        <button type="button" data-open="quiz">Kuis</button>
+        <button type="button" data-open="map">Mindmap</button>
+      </nav>`;
       const selectedSource = api.getCurrentSource();
       const chatScope = api.getChatScope();
-      chat.classList.toggle('has-source', Boolean(selectedSource) && chatScope === 'document');
       const context = chat.querySelector('.home-source-context');
-      context.querySelector('span').textContent = chatScope === 'document' ? 'Sumber percakapan' : 'Percakapan umum';
       const pick = context.querySelector('[data-choose-source]');
-      const read = context.querySelector('[data-open=learn]');
+      const sourceTools = chat.querySelector('.home-source-tools');
+      const read = sourceTools.querySelector('button');
+      const otherSourceTools = sourceTools.querySelectorAll('button:not(:first-child)');
+      context.querySelector('[data-paste-material]').onclick = event => openMaterialDialog(event.currentTarget);
       function showSource(source) {
+        context.querySelector('span').textContent = source ? 'Materi aktif' : 'Belum ada materi';
         context.querySelector('strong').textContent = source ? lessonTitle(source) : '';
         pick.textContent = source ? 'Ganti materi' : 'Pilih materi';
-        read.hidden = !source?.journey?.chapters?.length;
+        const hasChapters = Boolean(source?.journey?.chapters?.length);
+        const hasText = Boolean(source?.text?.trim());
+        read.dataset.open = hasChapters ? 'learn' : 'journey';
+        read.textContent = hasChapters ? 'Baca materi' : 'Susun bab';
+        sourceTools.hidden = !hasText && !hasChapters;
+        otherSourceTools.forEach(button => { button.hidden = !hasText; });
       }
       showSource(selectedSource);
       for (const choice of chat.querySelectorAll('[data-chat-scope]')) {
@@ -392,8 +415,7 @@
       };
       const tools = document.createElement('details');
       tools.className = 'home-secondary-tools';
-      tools.append(window.OmniHtml.fragment('<summary>Alat belajar lainnya</summary><button type="button" data-paste-material>Tempel materi</button>'));
-      tools.querySelector('[data-paste-material]').onclick = event => openMaterialDialog(event.currentTarget);
+      tools.append(window.OmniHtml.fragment('<summary>Alat belajar lainnya</summary>'));
       api.mountDashboardChat(chat);
       const quick=section('Alat belajar',window.OmniHtml.fragment('<div class="home-quick-grid">'+[
         ['sources','Unggah materi','<path d="M12 16V3m-4 4 4-4 4 4M4 14v7h16v-7"/>'],
@@ -415,13 +437,11 @@
       host.append(shelf);
       pick.onclick = () => openSourcePicker(pick, source => {
         showSource(source);
-        context.querySelector('span').textContent = 'Sumber percakapan';
-        chat.classList.add('has-source');
         for (const button of chat.querySelectorAll('[data-chat-scope]')) {
           button.disabled = false;
           button.setAttribute('aria-pressed', String(button.dataset.chatScope === 'document'));
         }
-        draftInput.focus();
+        read.focus();
       });
     }
     if (view === "dashboard") {

@@ -24,6 +24,17 @@ globalThis.fetch = async (input, options) => {
       coverage: [{ sectionId: 'section-1', quote }],
     }));
   }
+  if (mode === 'blueprint-formula') {
+    const quote = 'Diameter adalah dua kali jari-jari.';
+    if (!prompt.includes('Analyze only this source')) return response('Diameternya 14 cm. [Page 1]');
+    return response(JSON.stringify({
+      subject: 'Lingkaran', overview: 'Hubungan diameter dan jari-jari',
+      concepts: [{ id: 'diameter', name: 'Diameter', definition: quote, formula: 'd = 2r',
+        evidence: { sectionId: 'section-1', quote } }],
+      chapters: [{ id: 'satu', title: 'Diameter', conceptIds: ['diameter'], prerequisites: [] }],
+      coverage: [{ sectionId: 'section-1', quote }],
+    }));
+  }
   if (mode==='auth') return error(400,'API_KEY_INVALID DO_NOT_LEAK_PROVIDER_DETAIL');
   if (mode==='permission') return error(403,'PERMISSION_DENIED DO_NOT_LEAK_PROVIDER_DETAIL');
   if (mode==='daily' || mode==='rate') return error(429, 'DO_NOT_LEAK_PROVIDER_DETAIL', [
