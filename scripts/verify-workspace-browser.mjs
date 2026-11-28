@@ -34,7 +34,8 @@ try {
   if(body.task==='quiz')data=body.questionType==='multiple'?{questions:[1,2].map(i=>({id:'q'+i,question:'What is a cell? '+i,difficulty:'mudah',options:{A:'Unit of life',B:'Stone',C:'Metal',D:'Gas'},correctAnswer:'A',correctExplanation:'From the source.',optionExplanations:{B:'Not supported.'}}))}:{type:'quiz-v4',questions:normalizeQuizV4([variants[body.questionType],{...variants[body.questionType],question:'Second question.'}],body.questionType)};
   return r.fulfill({json:{result:'Fixture learning output.',structuredData:data,model:'fixture-model'}});
  });
- await page.goto(base+'/dashboard');await page.waitForFunction(()=>!!window.OmniProduct);
+ await page.goto(base+'/dashboard',{waitUntil:'domcontentloaded',timeout:30000});
+ await page.waitForFunction(()=>document.body.dataset.appView==='dashboard' && document.querySelector('#appStartup')?.hidden);
  const id=await page.evaluate(async()=>{const s=OmniProduct.addSource({name:'Cells.txt',text:'[Page 1] Cells are the basic unit of life. A membrane is a boundary.',meta:{partialRead:true,warnings:['Fixture OCR warning']}});await OmniProduct.saveOriginal(new File(['Original cells bytes'],'Cells.txt',{type:'text/plain'}));OmniProduct.navigate('journey');return s.id;});
  const nav=async view=>{await page.evaluate(v=>OmniProduct.navigate(v),view);};
  await page.getByRole('button',{name:'Susun jalur dari materi ini'}).click();await page.locator('[data-edit-chapter]').click();
@@ -54,7 +55,9 @@ try {
  await feedback.waitFor();
  await page.getByText('A basic unit.',{exact:true}).waitFor();
  assert.equal(requests.length,beforeReview);
- await page.locator('[data-complete]').click();await page.locator('[data-next-chapter]').click();await nav('note-editor');await page.locator('#noteEditor').fill('My saved notes.');await nav('journey');await page.getByRole('heading',{name:'Membrane',exact:true}).waitFor();
+ await page.locator('[data-complete]').click();
+ await page.getByRole('heading',{name:'Cells',exact:true}).waitFor();
+ await page.locator('[data-next-chapter]').click();await nav('note-editor');await page.locator('#noteEditor').fill('My saved notes.');await nav('journey');await page.getByRole('heading',{name:'Membrane',exact:true}).waitFor();
  await page.evaluate(()=>OmniProduct.persistAsync());await page.reload();await page.locator('[data-chapter=chapter-1]').click();assert.equal(await page.getByRole('textbox',{name:'Jawaban latihan',exact:true}).inputValue(),'My practice answer.');
  await page.locator('[data-original-journey]').click();assert.match(await page.locator('dialog pre').textContent(),/Cells form life/);await page.getByRole('button',{name:'Tutup',exact:true}).click();
  await nav('map');await page.getByRole('button',{name:'Buat mindmap',exact:true}).click();await page.getByRole('button',{name:'Kelola node',exact:true}).click();await page.getByRole('textbox',{name:'Judul node',exact:true}).fill('Edited map');await page.getByRole('button',{name:'Simpan judul & penjelasan',exact:true}).click();

@@ -289,6 +289,7 @@
       button.onclick = () => showChapter(button.dataset.chapter);
     }
     panel.querySelector('[data-complete]').onclick = () => {
+      source.activeChapter = chapter.id;
       if (!source.completedChapters.includes(chapter.id))
         source.completedChapters.push(chapter.id);
       api.record({
