@@ -2,7 +2,7 @@
 
 ## 28 November 2026
 
-Started from `main` at `1411bfca4c0a12dfd4814fd84b45b90ec2c7a66c`, with a clean isolated checkout. The rollback ref is `backup/omnilearn-recovery-1411bfca`. The candidate with source-based study shortcuts identifies itself as `omnilearn-recovery-candidate-2`.
+Started from `main` at `1411bfca4c0a12dfd4814fd84b45b90ec2c7a66c`, with a clean isolated checkout. The rollback ref is `backup/omnilearn-recovery-1411bfca`. Candidate 3 (`omnilearn-recovery-candidate-3`) follows candidate 2 with transcript confirmation and classification, chapter resume and self-check, and quiz progress and mistake practice.
 
 - Landing places the existing product capture beside the main CTA and labels it as an earlier version. Home separates the tutor, saved material and study tools. Dashboard presents the last opened material and searchable library before progress.
 - A public smoke on the deployed V18 build gave HTTP 200 for a general Gemini answer. A later browser test of grounded chat failed at source analysis with HTTP 422 `INVALID_BLUEPRINT` (`source-analysis-7364-awtu90`). The candidate prompts Gemini to leave the formula field empty for prose-only relations and discards unmatched optional formulas before using the analysis. Missing evidence and fabricated references still fail validation.

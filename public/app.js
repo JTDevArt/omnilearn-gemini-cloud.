@@ -788,8 +788,9 @@ function renderInteractiveQuiz() {
 
   toolOutput.classList.remove('md-rendered');
   const total = qs.length;
-  const answeredCount = Object.keys(attempt.answers).length;
-  const correctSoFar = Object.values(attempt.answers).filter(a => a.isCorrect).length;
+  const answered = qs.map((_, index) => attempt.answers[index]).filter(Boolean);
+  const answeredCount = answered.length;
+  const correctSoFar = answered.filter(answer => answer.isCorrect).length;
 
   if (attempt.completed) {
     const accuracy = Math.round((correctSoFar / total) * 100);
@@ -879,7 +880,7 @@ function renderInteractiveQuiz() {
 
   const idx = attempt.currentIndex;
   const currentQ = qs[idx];
-  const progressPct = Math.round(((idx + 1) / total) * 100);
+  const progressPct = Math.round((answeredCount / total) * 100);
   const diffClass = currentQ.difficulty.toLowerCase() === 'mudah'
     ? 'easy'
     : currentQ.difficulty.toLowerCase() === 'sulit'
@@ -922,11 +923,11 @@ function renderInteractiveQuiz() {
       <div class="quiz-meta">
         <span class="badge-pill">Soal ${idx + 1} dari ${total}</span>
         <span class="badge-pill ${diffClass}">Tingkat: ${currentQ.difficulty}</span>
-        <span class="badge-pill">Skor Sementara: ${correctSoFar}/${answeredCount}</span>
+        ${answeredCount ? `<span class="badge-pill">Skor sementara ${correctSoFar}/${answeredCount}</span>` : ''}
       </div>
-      <span class="small-muted">${progressPct}% selesai</span>
+      <span class="small-muted">${answeredCount} dari ${total} dijawab · ${progressPct}% selesai</span>
     </div>
-    <div class="quiz-progress-track" aria-hidden="true"><div class="quiz-progress-fill" style="width:${progressPct}%"></div></div>
+    <div class="quiz-progress-track" role="progressbar" aria-label="Progres jawaban kuis" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${answeredCount}"><div class="quiz-progress-fill" style="width:${progressPct}%"></div></div>
     ${reviewing ? '<div class="panel-actions"><strong>Latihan ulang</strong><button type="button" class="tool-action" id="backToQuizResult">Kembali ke hasil awal</button></div>' : ''}
     <div class="quiz-card">
       <div class="quiz-question-title md-rendered" tabindex="-1" data-quiz-focus>${renderMarkdownToSafeHtml(currentQ.question)}</div>

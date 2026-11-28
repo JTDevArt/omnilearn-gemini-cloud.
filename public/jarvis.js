@@ -31,10 +31,9 @@
                     `<label>${safe(item.text)}<select name="pair" data-left="${safe(item.id)}">${question.right.map((right) => `<option value="${safe(right.id)}">${safe(right.text)}</option>`).join('')}</select></label>`
                 )
                 .join('');
-    const correct = Object.values(state.answers).filter(
-      (a) => a.correct
-    ).length;
-    host.innerHTML = window.OmniHtml.sanitize(`<section class="v4-quiz"><div class="panel-actions"><span>Soal ${index + 1} / ${questions.length}</span><span>${correct} benar dari ${Object.keys(state.answers).length} dijawab</span><button data-reset-quiz>Ulangi</button></div><h3>${safe(question.question)}</h3><form><fieldset ${checked ? 'disabled' : ''}>${field}</fieldset><div class="panel-actions"><button type="submit" ${checked ? 'disabled' : ''}>Periksa jawaban</button><button type="button" data-hint>Petunjuk</button></div><p data-check-status role="status"></p></form>${checked ? `<div class="quiz-feedback-box ${checked.correct ? 'is-correct' : 'is-wrong'}"><strong>${checked.correct ? '✓ Tepat' : 'Perlu diulang'}</strong><div>${renderMarkdownToSafeHtml(checked.explanation)}</div></div>` : ''}<div class="panel-actions"><button data-prev ${index === 0 ? 'disabled' : ''}>Sebelumnya</button><button data-next ${!checked || index === questions.length - 1 ? 'disabled' : ''}>Berikutnya</button></div></section>`);
+    const answers = questions.map((_, position) => state.answers[position]).filter(Boolean);
+    const correct = answers.filter(answer => answer.correct).length;
+    host.innerHTML = window.OmniHtml.sanitize(`<section class="v4-quiz"><div class="panel-actions"><span>Soal ${index + 1} / ${questions.length}</span><span>${answers.length} dari ${questions.length} dijawab</span>${answers.length ? `<span>${correct} benar</span>` : ''}<button data-reset-quiz>Ulangi</button></div><h3>${safe(question.question)}</h3><form><fieldset ${checked ? 'disabled' : ''}>${field}</fieldset><div class="panel-actions"><button type="submit" ${checked ? 'disabled' : ''}>Periksa jawaban</button><button type="button" data-hint>Petunjuk</button></div><p data-check-status role="status"></p></form>${checked ? `<div class="quiz-feedback-box ${checked.correct ? 'is-correct' : 'is-wrong'}"><strong>${checked.correct ? '✓ Tepat' : 'Perlu diulang'}</strong><div>${renderMarkdownToSafeHtml(checked.explanation)}</div></div>` : ''}<div class="panel-actions"><button data-prev ${index === 0 ? 'disabled' : ''}>Sebelumnya</button><button data-next ${!checked || index === questions.length - 1 ? 'disabled' : ''}>Berikutnya</button></div></section>`);
     host.querySelector('[data-hint]').onclick = () =>
       (host.querySelector('[data-check-status]').textContent =
         question.hint || 'Baca kembali konsep terkait di sumber.');
@@ -182,10 +181,9 @@
       panel.insertAdjacentHTML('beforeend','<p>Jalur belum berisi bab yang valid. Periksa sumber atau pulihkan versi sebelumnya.</p>'); return;
     }
     source.completedChapters ||= [];
-    const active = source.activeChapter || chapters[0].id;
-    const chapter = chapters.find((c) => c.id === active) || chapters[0];
+    const chapter = api.lessonChapter(source);
     const exercise = chapter.practice?.question
-      ? `<h3>Coba jelaskan sendiri</h3><p>${safe(chapter.practice.question)}</p><textarea aria-label="Jawaban latihan" placeholder="Coba tulis pemahamanmu…"></textarea><details><summary>Lihat jawaban dan pembahasan</summary><div class="md-rendered">${renderMarkdownToSafeHtml([chapter.practice.answer, chapter.practice.explanation].filter(Boolean).join('\n\n'))}</div></details>`
+      ? `<form class="chapter-practice"><h3>Cek pemahaman</h3><p id="chapterPracticeQuestion">${safe(chapter.practice.question)}</p><textarea aria-label="Jawaban latihan" aria-describedby="chapterPracticeQuestion" placeholder="Tulis jawabanmu…" required></textarea><div class="panel-actions"><button type="submit">Bandingkan jawaban</button></div><p role="status"></p><div data-practice-feedback hidden tabindex="-1"><h4>Contoh jawaban dan pembahasan</h4><div class="md-rendered">${renderMarkdownToSafeHtml([chapter.practice.answer, chapter.practice.explanation].filter(Boolean).join('\n\n'))}</div></div></form>`
       : '';
     const chapterIndex = chapters.indexOf(chapter);
     panel.innerHTML = window.OmniHtml.sanitize(`
@@ -245,10 +243,27 @@
         origin.after(link);
       }
     }
-    const practice = panel.querySelector('[aria-label="Jawaban latihan"]');
+    const practice = panel.querySelector('.chapter-practice');
     if (practice) {
-      practice.value = source.practiceDrafts?.[chapter.id] || '';
-      practice.oninput = () => { (source.practiceDrafts ||= {})[chapter.id] = practice.value; api.persist(); };
+      const answer = practice.querySelector('textarea');
+      const status = practice.querySelector('[role=status]');
+      const feedback = practice.querySelector('[data-practice-feedback]');
+      answer.value = source.practiceDrafts?.[chapter.id] || '';
+      answer.oninput = () => {
+        (source.practiceDrafts ||= {})[chapter.id] = answer.value;
+        status.textContent = '';
+        api.persist();
+      };
+      practice.onsubmit = event => {
+        event.preventDefault();
+        if (!answer.value.trim()) {
+          status.textContent = 'Tulis jawabanmu sebelum melihat pembahasan.';
+          answer.focus();
+          return;
+        }
+        feedback.hidden = false;
+        feedback.focus();
+      };
     }
     const editButton = panel.querySelector('[data-edit-chapter]');
     editButton.onclick = async () => {

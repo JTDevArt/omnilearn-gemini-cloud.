@@ -23,7 +23,9 @@
     const { activitySummary, activityDay } =
       await import("./learning-activity.js");
     const { progressMetrics } = await import("./progress-metrics.js");
-    const { lessonTitle } = await import('./lesson-label.js');
+    const [{ lessonTitle, lessonChapter }, { isYoutubeSource }] = await Promise.all([
+      import('./lesson-label.js'), import('./transcripts.js'),
+    ]);
     const { dashboardMetrics } = await import('./dashboard-metrics.js');
     if (!host.isConnected || host.dashboardRenderId !== renderId || host.hidden)
       return;
@@ -106,7 +108,7 @@
         button.setAttribute('aria-pressed', String(button.dataset.layout === (listFirst ? 'list' : 'grid')));
       }
       const kind = (s) =>
-        assistantLessonLabel(s) ? 'tutor' : /youtube/.test(s.meta?.sourceUrl || s.meta?.youtubeUrl || "")
+        assistantLessonLabel(s) ? 'tutor' : isYoutubeSource(s)
           ? "youtube"
           : /pptx/.test(s.name)
             ? "slide"
@@ -304,16 +306,16 @@
       if (!source) return;
       const chapters = source.journey?.chapters || [];
       const done = chapters.filter(chapter => source.completedChapters?.includes(chapter.id)).length;
-      const active = chapters.find(chapter => chapter.id === source.activeChapter);
+      const active = lessonChapter(source);
       const title = escape(lessonTitle(source));
-      const detail = escape(active?.title || source.subject || 'Bab belum disusun');
+      const detail = escape(active ? active.title || `Bab ${chapters.indexOf(active) + 1}` : 'Bab belum disusun');
       const progress = chapters.length
         ? '<progress aria-label="Progres '+title+'" value="'+done+'" max="'+chapters.length+'"></progress>'
         : '';
       const panel = section('Terakhir dibuka', window.OmniHtml.fragment(
         '<article><div class="resume-copy"><h3>'+title+'</h3><p>'+detail+
         (chapters.length ? ' · '+done+'/'+chapters.length+' bab selesai' : '')+
-        '</p></div>'+progress+'<button type="button" data-resume="'+escape(source.id)+'">Lanjutkan belajar</button></article>'
+        '</p></div>'+progress+'<button type="button" class="primary" data-resume="'+escape(source.id)+'">'+(active ? 'Lanjut belajar' : 'Buka materi')+'</button></article>'
       ));
       panel.classList.add('home-continuation');
       panel.querySelector('[data-resume]').onclick = () => {

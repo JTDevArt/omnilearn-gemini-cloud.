@@ -12,6 +12,12 @@ export function lessonTitle(source) {
   const original = typeof source?.name === 'string' ? source.name.trim() : '';
   return original && !filename.test(original) ? original : 'Materi belum diberi judul';
 }
+export function lessonChapter(source) {
+  const chapters = source?.journey?.chapters;
+  if (!Array.isArray(chapters)) return undefined;
+  return chapters.find(chapter => chapter.id === source.activeChapter) ||
+    chapters.find(chapter => !source.completedChapters?.includes(chapter.id)) || chapters[0];
+}
 export async function saveLessonTitle(source, value, persist) {
   const title=typeof value==='string' ? value.trim() : '';
   if (!source || !title || title.length>180) throw new Error('Judul harus berisi 1–180 karakter.');

@@ -228,7 +228,7 @@
   const shell = document.querySelector('#ruang-belajar > .shell');
   const workspace = shell.querySelector('.workspace');
   const studyShell = window.OmniStudyShell.mount(workspace);
-  const {lessonTitle,titleSuggestion} = await import('/lesson-label.js');
+  const {lessonTitle,lessonChapter,titleSuggestion} = await import('/lesson-label.js');
   const panel = document.createElement('div');
   const chatHome = document.createComment('Conversation workspace anchor');
   const feedbackHome = document.createComment('Diagnostics workspace anchor');
@@ -520,6 +520,7 @@
   }
   window.OmniProduct = {
     lessonTitle,
+    lessonChapter,
     getSource: id => sources.find(source => source.id === id),
     openTranscript: () => navigate('transcript'),
     selectSource,
@@ -931,7 +932,7 @@
         ? 'audio'
         : s.meta?.extractionMode?.includes('video')
           ? 'video'
-          : s.meta?.extractionMode?.includes('transcript')
+          : s.meta?.extractionMode?.includes('transcript') || s.meta?.extractionMode === 'authorized-youtube-captions'
             ? 'transcript'
             : 'document';
     const list = sources
@@ -1296,9 +1297,11 @@
       }
     };
     transcriptForm.prepend(automatic, subtitle);
-    panel.querySelector('form').addEventListener('submit', (e) => {
+    const saveTranscript = transcriptForm.querySelector('[type=submit]');
+    transcriptForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const data = new FormData(e.target);
+      if (saveTranscript.disabled || automatic.disabled) return;
+      const data = new FormData(transcriptForm);
       const url = data.get('url').trim();
       if (url) {
         try {
@@ -1313,16 +1316,19 @@
           )
             throw Error();
         } catch {
-          panel.querySelector('#transcriptError').textContent =
-            'Gunakan tautan HTTPS YouTube yang valid.';
+          status.textContent = 'Gunakan tautan HTTPS YouTube yang valid.';
           return;
         }
       }
       const text = data.get('text').trim();
-      if (!text) return;
+      const title = data.get('title').trim();
+      if (!title || !text) {
+        status.textContent = 'Isi judul dan transkrip sebelum menyimpan.';
+        return;
+      }
       const source = {
         id: 'transcript-' + crypto.randomUUID(),
-        name: data.get('title').trim(),
+        name: title,
         text,
         meta: {
           extractionMode: 'user-transcript',
@@ -1335,10 +1341,28 @@
         analysisSchema: 'forge-1',
         notes: '',
       };
+      saveTranscript.disabled = true;
+      automatic.disabled = true;
+      status.textContent = 'Menyimpan transkrip…';
       sources.unshift(source);
-      persist();
-      selectSource(source.id);
-      navigate('sources');
+      try {
+        await persistAsync();
+      } catch {
+        sources = sources.filter(item => item.id !== source.id);
+        persist();
+        status.textContent = 'Transkrip belum tersimpan. Periksa penyimpanan perangkat lalu coba lagi.';
+        saveTranscript.disabled = false;
+        automatic.disabled = false;
+        return;
+      }
+      toast('Transkrip tersimpan di Sumber.');
+      if (!transcriptForm.isConnected) return;
+      if (selectSource(source.id)) navigate('sources');
+      else {
+        status.textContent = 'Transkrip tersimpan. Buka menu Sumber setelah proses berjalan selesai.';
+        saveTranscript.hidden = true;
+        automatic.disabled = false;
+      }
     });
   }
   function settingsView() {

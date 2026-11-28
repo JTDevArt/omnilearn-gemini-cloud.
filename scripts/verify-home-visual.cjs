@@ -135,6 +135,7 @@ async function run() {
   assert.equal(await page.locator('#productMenu').getAttribute('aria-expanded'),'false');
   await page.evaluate(()=>OmniProduct.navigate('home'));
   const input=page.locator('#homeQuestion');
+  assert.equal(await input.getAttribute('maxlength'),'8000');
   await input.fill('Synthetic study question retained after an unavailable provider.');
   await input.focus();
   assert.equal(await input.evaluate(node=>getComputedStyle(node).outlineStyle),'none');
@@ -235,10 +236,39 @@ async function run() {
   await page.getByRole('button',{name:'YouTube',exact:true}).click();
   await page.getByLabel('Judul materi',{exact:true}).fill('Transkrip astronomi');
   await page.getByLabel('Isi transkrip',{exact:true}).fill('Pada gerhana Bulan, bayangan Bumi jatuh pada permukaan Bulan.');
+  const videoUrl = page.getByLabel('Tautan YouTube (opsional)',{exact:true});
+  await videoUrl.fill('https://example.org/watch');
   await page.getByRole('button',{name:'Simpan sebagai sumber'}).click();
+  await page.getByText('Gunakan tautan HTTPS YouTube yang valid.',{exact:true}).waitFor();
+  await videoUrl.fill('');
+  await page.locator('.transcript-form').evaluate(form=>{form.requestSubmit();form.requestSubmit();});
+  await page.waitForURL('**/dashboard?view=sources');
+  await page.getByText('Transkrip tersimpan di Sumber.',{exact:true}).waitFor();
+  assert.equal(await page.getByRole('heading',{name:'Transkrip astronomi',exact:true}).count(),1);
   await page.getByRole('article').filter({has:page.getByRole('heading',{name:'Transkrip astronomi',exact:true})})
     .getByRole('button',{name:'Susun bab',exact:true}).click();
   await page.getByRole('heading',{name:'Transkrip astronomi',exact:true}).waitFor();
+  await page.evaluate(async()=>{
+    const source = OmniProduct.getCurrentSource();
+    source.journey = {title:source.name,chapters:[
+      {id:'first',title:'Pengantar',explanation:'Bab pertama.'},
+      {id:'next',title:'Bayangan Bumi',explanation:'Bab kedua.'},
+    ]};
+    source.completedChapters = ['first'];
+    await OmniProduct.persistAsync();
+    OmniProduct.navigate('notes');
+  });
+  await page.reload();
+  await page.getByRole('combobox',{name:'Format catatan'}).selectOption('youtube');
+  assert.equal(await page.locator('.master-note').count(),1);
+  await page.getByRole('button',{name:'Transkrip astronomi',exact:true}).waitFor();
+  await page.getByRole('combobox',{name:'Format catatan'}).selectOption('document');
+  assert.equal(await page.getByRole('button',{name:'Transkrip astronomi',exact:true}).count(),0);
+  await page.evaluate(()=>OmniProduct.navigate('home'));
+  const resume = page.locator('.home-continuation');
+  await resume.getByText('Bayangan Bumi · 1/2 bab selesai',{exact:true}).waitFor();
+  await resume.getByRole('button',{name:'Lanjut belajar',exact:true}).click();
+  await page.getByRole('heading',{name:'Bayangan Bumi',exact:true}).waitFor();
   await page.evaluate(()=>OmniProduct.navigate('home'));
   const uploadChooser = page.waitForEvent('filechooser');
   await page.locator('.home-composer [data-upload]').click();
