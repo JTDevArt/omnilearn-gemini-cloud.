@@ -17,6 +17,7 @@ import { parseSubtitles } from './public/transcripts.js';
 import { validateExam } from './public/exam-engine.js';
 import { assessmentPrompt, validateAssessment } from './lib/exam-assessment.js';
 import { installAccountRoutes } from './lib/account-routes.js';
+import { stagingRevision } from './lib/google-oauth.js';
 import { readFileSync } from 'node:fs';
 import { preprocessOcrImage } from './lib/ocr-preprocess.js';
 import { parseOcrPagesMap, hasReadableOcrText, isBlankOcrPage } from './lib/ocr-pages.js';
@@ -1009,6 +1010,7 @@ function startBackgroundUploadJob(job, fileMeta, rawBuffer) {
   });
 }
 
+const stagingCommit = stagingRevision();
 let uiBuild = null;
 try {
   uiBuild = JSON.parse(readFileSync(path.join(__dirname, 'public/ui-build.json'), 'utf8')).uiBuild ?? null;
@@ -1019,6 +1021,7 @@ app.get('/api/health', (_req, res) => {
     version: 'concise-ai-v4',
     productVersion: 'forge-2.1',
     uiBuild,
+    ...(stagingCommit ? { environment: 'staging', sourceCommit: stagingCommit } : {}),
     ready,
     provider: 'Gemini Cloud',
     model: MODEL,
