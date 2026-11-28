@@ -12,6 +12,7 @@
 | REC-08 | P1 | Owner | Pelajarin recordings | BLOCKED | Both recordings missing; repository map reviewed |
 | REC-09 | P0 | Owner | Firebase project and approved legal policy | BLOCKED | HTTP session fixture passed; Google Sign-In, consent and account deletion need implementation and live verification |
 | REC-10 | P0 | Release | Acceptance and AI Studio access | BLOCKED | Production still reports `omnilearn-v18-candidate-1` |
+| REC-11 | P0 | Engineering | Home composer | VERIFIED | `verify-home-visual.cjs` holds the first response and checks one POST with Send still disabled |
 
 ## Historical V19 ledger
 

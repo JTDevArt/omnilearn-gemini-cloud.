@@ -369,6 +369,7 @@
         const input = chat.querySelector("textarea");
         const submitted = input.value;
         const button = chat.querySelector('button[type="submit"]');
+        if (button.disabled) return;
         button.disabled = true;
         Promise.resolve(api.submitDashboardChat(submitted))
           .then(async result => {

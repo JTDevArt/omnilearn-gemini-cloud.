@@ -91,8 +91,14 @@ async function run() {
   page.on('pageerror',error=>errors.push(error.message));
   await page.addInitScript(()=>localStorage.setItem('omnilearn-theme','dark'));
   let inferenceCalls=0;
-  await page.route(/\/api\/(chat|generate|source\/analyze)(\?|$)/,route=>{
+  let holdInference;
+  let inferenceStarted;
+  await page.route(/\/api\/(chat|generate|source\/analyze)(\?|$)/,async route=>{
     inferenceCalls++;
+    if (holdInference) {
+      inferenceStarted();
+      await holdInference;
+    }
     return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Synthetic provider unavailable',code:'AI_DEFERRED'})});
   });
   await open(base,'home');
@@ -133,7 +139,19 @@ async function run() {
   await input.focus();
   assert.equal(await input.evaluate(node=>getComputedStyle(node).outlineStyle),'none');
   assert.equal(await page.locator('.home-composer').evaluate(node=>getComputedStyle(node).outlineStyle),'solid');
-  await page.locator('.home-composer [type=submit]').click();
+  let releaseInference;
+  holdInference=new Promise(resolve=>{releaseInference=resolve;});
+  const started=new Promise(resolve=>{inferenceStarted=resolve;});
+  const composer=page.locator('.home-composer');
+  try {
+    await composer.evaluate(form=>{form.requestSubmit();form.requestSubmit();});
+    await started;
+    assert.equal(inferenceCalls,1,'Double submit sends one provider request');
+    assert.equal(await composer.locator('[type=submit]').isDisabled(),true,'Send stays disabled until the request finishes');
+  } finally {
+    releaseInference();
+    holdInference=undefined;
+  }
   await page.getByRole('heading',{name:'Layanan sedang tidak tersedia',exact:true}).waitFor();
   assert.equal(await page.locator('.ai-error').count(),1);
   assert.doesNotMatch(await page.locator('.ai-error').innerText(),/Synthetic provider unavailable/);
