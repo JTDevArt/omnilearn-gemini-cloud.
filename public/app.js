@@ -609,10 +609,43 @@ function isConceptMapCommand(message) {
   return /^(?:(?:tolong|please|bisa(?:kah)?|boleh|can you|could you)\s+)*(?:bikin(?:kan)?|buat(?:kan)?|create|make|generate)\s+(?:(?:aku|saya|me|a|an|sebuah)\s+)*(?:peta\s+konsep|concept\s+map)\b/i.test(message.trim());
 }
 
+let quizMistakeDraft = null;
+
+function discussQuizMistake(question, answer, source) {
+  const product = window.OmniProduct;
+  const current = product?.getCurrentSource();
+  if (!product || busy || uploadInFlight ||
+      current?.id !== source?.id || current?.version !== source?.version) return;
+  const scope = source ? 'document' : 'general';
+  product.navigate('chat');
+  if (document.body.dataset.appView !== 'chat') return;
+  if (product.getChatScope() !== scope && !product.setChatScope(scope)) return;
+  const choice = answer?.selected;
+  const message = [
+    'Bantu aku memahami kesalahan pada soal ini. Jelaskan konsepnya dan beri satu petunjuk untuk mencoba lagi.',
+    'Soal: ' + question.question.slice(0, 3000),
+    'Jawabanku: ' + (question.options[choice] || 'Belum dijawab').slice(0, 1500),
+    'Kunci kuis: ' + (question.options[question.correctAnswer] || '').slice(0, 1500)
+  ].join(' ');
+  const {materialId, sourceVersion} = product.chatRequestContext();
+  quizMistakeDraft = {materialId, sourceVersion, message};
+  chatInput.value = message;
+  chatInput.focus();
+}
+
 async function sendChat(event) {
   event?.preventDefault();
   const message = chatInput.value.trim();
   if (!message || busy || uploadInFlight) return;
+  if (quizMistakeDraft) {
+    const context = window.OmniProduct?.chatRequestContext();
+    if (message === quizMistakeDraft.message &&
+        (context?.materialId !== quizMistakeDraft.materialId || context?.sourceVersion !== quizMistakeDraft.sourceVersion)) {
+      chatFeedback.textContent = 'Draf kuis ini memakai sumber berbeda. Pilih kembali sumber yang benar sebelum mengirim.';
+      return;
+    }
+    quizMistakeDraft = null;
+  }
   if (isConceptMapCommand(message)) {
     chatInput.value = '';
     addMessage('user', message);
@@ -735,19 +768,33 @@ function clearVisibleToolOutput() {
 window.OmniProductSourceChange = clearVisibleToolOutput;
 
 function renderInteractiveQuiz() {
+  const practice = Array.isArray(quizState.mistakePractice?.questionIndexes) ? quizState.mistakePractice : null;
+  const reviewing = Boolean(practice?.active);
+  const attempt = reviewing ? practice : quizState;
+  const source = window.OmniProduct?.getCurrentSource();
+  const sourceRef = source && {id:source.id, version:source.version};
+  const focusQuiz = () => {
+    renderInteractiveQuiz();
+    toolOutput.querySelector('[data-quiz-focus]')?.focus();
+  };
+  const backToResult = () => {
+    practice.active = false;
+    focusQuiz();
+  };
+
   window.OmniProduct?.persist();
-  const qs = quizState.questions;
+  const qs = reviewing ? quizState.questions.filter((_, index) => practice.questionIndexes.includes(index)) : quizState.questions;
   if (!Array.isArray(qs) || !qs.length) return;
 
   toolOutput.classList.remove('md-rendered');
   const total = qs.length;
-  const answeredCount = Object.keys(quizState.answers).length;
-  const correctSoFar = Object.values(quizState.answers).filter(a => a.isCorrect).length;
+  const answeredCount = Object.keys(attempt.answers).length;
+  const correctSoFar = Object.values(attempt.answers).filter(a => a.isCorrect).length;
 
-  if (quizState.completed) {
+  if (attempt.completed) {
     const accuracy = Math.round((correctSoFar / total) * 100);
     const wrongItems = qs
-      .map((q, idx) => ({ q, idx, ans: quizState.answers[idx] }))
+      .map((q, idx) => ({ q, idx, ans: attempt.answers[idx] }))
       .filter(item => !item.ans || !item.ans.isCorrect);
 
     const feedbackHeadline = accuracy >= 85
@@ -771,6 +818,7 @@ function renderInteractiveQuiz() {
             <div style="font-weight:800;margin-bottom:6px">Soal ${idx + 1} [${q.difficulty}]: <span class="md-rendered">${renderMarkdownToSafeHtml(q.question)}</span></div>
             <div style="color:#9a4432;margin-bottom:4px"><strong>Jawaban kamu (${picked}):</strong> ${renderMarkdownToSafeHtml(pickedText)}<br><em>Mengapa kurang tepat:</em> ${renderMarkdownToSafeHtml(wrongWhy)}</div>
             <div style="color:#3b6944;margin-top:6px"><strong>Jawaban benar (${q.correctAnswer}):</strong> ${renderMarkdownToSafeHtml(q.options[q.correctAnswer] || '')}<br><em>Pembahasan:</em> ${renderMarkdownToSafeHtml(q.correctExplanation)}</div>
+            <button type="button" class="btn btn-soft" data-discuss-mistake="${idx}" aria-label="Bahas kesalahan soal ${idx + 1}">Bahas kesalahan</button>
           </div>`;
         }).join('') +
       `</div>`;
@@ -780,32 +828,56 @@ function renderInteractiveQuiz() {
       <div class="quiz-results-card">
         <div class="quiz-score-banner">
           <div>
-            <div class="small-muted" style="text-transform:uppercase;font-weight:800;letter-spacing:.8px">Hasil Evaluasi Kuis</div>
+            <h3 class="small-muted" tabindex="-1" data-quiz-focus>${reviewing ? 'Hasil latihan ulang' : 'Hasil Evaluasi Kuis'}</h3>
+            ${reviewing ? `<p>Hasil kuis awal: ${Object.values(quizState.answers).filter(a => a.isCorrect).length} / ${quizState.questions.length} benar.</p>` : ''}
             <div class="quiz-score-big">${correctSoFar} / ${total} Benar (${accuracy}%)</div>
             <div style="font-size:12.5px;margin-top:4px">${feedbackHeadline}</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" class="btn btn-soft" id="retryQuizBtn">Ulangi Kuis Ini</button>
-            <button type="button" class="btn btn-primary" id="newQuizFromResultBtn">Buat Soal Baru</button>
+            ${wrongItems.length ? '<button type="button" class="btn btn-primary" id="practiceMistakesBtn">Latih lagi</button>' : ''}
+            ${reviewing ? '<button type="button" class="btn btn-soft" id="backToQuizResult">Kembali ke hasil awal</button>' : `
+              ${practice ? `<button type="button" class="btn btn-soft" id="resumeMistakePractice">${practice.completed ? 'Lihat hasil latihan' : 'Lanjutkan latihan'}</button>` : ''}
+              <button type="button" class="btn btn-soft" id="retryQuizBtn">${practice ? 'Mulai ulang seluruh kuis' : 'Ulangi Kuis Ini'}</button>
+              <button type="button" class="btn btn-primary" id="newQuizFromResultBtn">Buat Soal Baru</button>`}
           </div>
         </div>
         ${reviewHtml}
       </div>
     </div>`);
 
+    toolOutput.querySelectorAll('[data-discuss-mistake]').forEach(button => {
+      const idx = Number(button.dataset.discussMistake);
+      button.onclick = () => discussQuizMistake(qs[idx], attempt.answers[idx], sourceRef);
+    });
+    $('practiceMistakesBtn')?.addEventListener('click', () => {
+      quizState.mistakePractice = {
+        active: true,
+        questionIndexes: wrongItems.map(({idx}) => reviewing ? practice.questionIndexes[idx] : idx),
+        currentIndex: 0,
+        answers: {},
+        completed: false,
+      };
+      focusQuiz();
+    });
+    $('resumeMistakePractice')?.addEventListener('click', () => {
+      practice.active = true;
+      focusQuiz();
+    });
+    $('backToQuizResult')?.addEventListener('click', backToResult);
     $('retryQuizBtn')?.addEventListener('click', () => {
-      quizState.currentIndex = 0;
-      quizState.selectedOption = null;
-      quizState.submittedCurrent = false;
-      quizState.answers = {};
-      quizState.completed = false;
+      delete quizState.mistakePractice;
+      attempt.currentIndex = 0;
+      attempt.selectedOption = null;
+      attempt.submittedCurrent = false;
+      attempt.answers = {};
+      attempt.completed = false;
       renderInteractiveQuiz();
     });
     $('newQuizFromResultBtn')?.addEventListener('click', () => runTool('quiz', '', true));
     return;
   }
 
-  const idx = quizState.currentIndex;
+  const idx = attempt.currentIndex;
   const currentQ = qs[idx];
   const progressPct = Math.round(((idx + 1) / total) * 100);
   const diffClass = currentQ.difficulty.toLowerCase() === 'mudah'
@@ -814,9 +886,9 @@ function renderInteractiveQuiz() {
       ? 'hard'
       : 'medium';
 
-  const existingAns = quizState.answers[idx];
-  const isSubmitted = Boolean(quizState.submittedCurrent || existingAns);
-  const chosen = isSubmitted ? existingAns?.selected : quizState.selectedOption;
+  const existingAns = attempt.answers[idx];
+  const isSubmitted = Boolean(attempt.submittedCurrent || existingAns);
+  const chosen = isSubmitted ? existingAns?.selected : attempt.selectedOption;
 
   const optionsHtml = ['A', 'B', 'C', 'D'].map(letter => {
     const optText = currentQ.options[letter] || '';
@@ -855,8 +927,9 @@ function renderInteractiveQuiz() {
       <span class="small-muted">${progressPct}% selesai</span>
     </div>
     <div class="quiz-progress-track" aria-hidden="true"><div class="quiz-progress-fill" style="width:${progressPct}%"></div></div>
+    ${reviewing ? '<div class="panel-actions"><strong>Latihan ulang</strong><button type="button" class="tool-action" id="backToQuizResult">Kembali ke hasil awal</button></div>' : ''}
     <div class="quiz-card">
-      <div class="quiz-question-title md-rendered">${renderMarkdownToSafeHtml(currentQ.question)}</div>
+      <div class="quiz-question-title md-rendered" tabindex="-1" data-quiz-focus>${renderMarkdownToSafeHtml(currentQ.question)}</div>
       <div class="quiz-options-grid">${optionsHtml}</div>
       ${feedbackHtml}
       <div class="quiz-actions-row">
@@ -871,44 +944,45 @@ function renderInteractiveQuiz() {
     </div>
   </div>`);
 
+  $('backToQuizResult')?.addEventListener('click', backToResult);
   toolOutput.querySelectorAll('.quiz-opt-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       if (isSubmitted) return;
-      quizState.selectedOption = btn.dataset.opt;
+      attempt.selectedOption = btn.dataset.opt;
       renderInteractiveQuiz();
     });
   });
 
   $('quizPrevBtn')?.addEventListener('click', () => {
-    if (quizState.currentIndex > 0) {
-      quizState.currentIndex--;
-      quizState.selectedOption = quizState.answers[quizState.currentIndex]?.selected || null;
-      quizState.submittedCurrent = Boolean(quizState.answers[quizState.currentIndex]);
+    if (attempt.currentIndex > 0) {
+      attempt.currentIndex--;
+      attempt.selectedOption = attempt.answers[attempt.currentIndex]?.selected || null;
+      attempt.submittedCurrent = Boolean(attempt.answers[attempt.currentIndex]);
       renderInteractiveQuiz();
     }
   });
 
   $('quizSubmitBtn')?.addEventListener('click', () => {
-    if (!quizState.selectedOption) return;
-    const isCorrect = quizState.selectedOption === currentQ.correctAnswer;
-    quizState.answers[idx] = {
-      selected: quizState.selectedOption,
+    if (!attempt.selectedOption) return;
+    const isCorrect = attempt.selectedOption === currentQ.correctAnswer;
+    attempt.answers[idx] = {
+      selected: attempt.selectedOption,
       isCorrect
     };
-    quizState.submittedCurrent = true;
-    window.OmniProduct?.record({id:`quiz:${materialId}:${currentQ.question}`,type:'quiz',correct:isCorrect,topic:currentQ.question});
+    attempt.submittedCurrent = true;
+    if (!reviewing) window.OmniProduct?.record({id:`quiz:${materialId}:${currentQ.question}`,type:'quiz',correct:isCorrect,topic:currentQ.question});
     renderInteractiveQuiz();
   });
 
   $('quizNextBtn')?.addEventListener('click', () => {
     if (idx + 1 < total) {
-      quizState.currentIndex++;
-      quizState.selectedOption = quizState.answers[quizState.currentIndex]?.selected || null;
-      quizState.submittedCurrent = Boolean(quizState.answers[quizState.currentIndex]);
+      attempt.currentIndex++;
+      attempt.selectedOption = attempt.answers[attempt.currentIndex]?.selected || null;
+      attempt.submittedCurrent = Boolean(attempt.answers[attempt.currentIndex]);
       renderInteractiveQuiz();
     } else {
-      quizState.completed = true;
-      renderInteractiveQuiz();
+      attempt.completed = true;
+      focusQuiz();
     }
   });
 }
@@ -1699,6 +1773,11 @@ $('retryChat').onclick = () => {
   if (!chatRetry || chatRetry.version !== materialVersion || busy) return;
   chatInput.value = chatRetry.message; void sendChat();
 };
+chatInput.addEventListener('input', () => {
+  const message = chatInput.value.trim();
+  if (!message) quizMistakeDraft = null;
+  else if (quizMistakeDraft) quizMistakeDraft.message = message;
+});
 $('chatForm').addEventListener('submit', sendChat);
 
 $('clearChat').addEventListener('click', async () => {
