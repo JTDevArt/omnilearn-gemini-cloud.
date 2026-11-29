@@ -65,4 +65,8 @@ node redesign-qa/functional.cjs omnilearn-redesign redesign-qa/artifacts/candida
 
 ## Verification limits
 
+Candidate `40a216d` passed the tracked Chromium check `node scripts/verify-home-browser.mjs` on a newly started Express process. It verified skip navigation, icon rail collapse and persistence, pending draft across views, removable file staging and real local TXT upload, source selection, paste and save, chapter resume, timer, video state and reflow. The tutor response and YouTube player transport in this runner are fixtures.
+
+The final Chromium sweep recorded 24 clear layout checks across Home and Dashboard, six widths and both color schemes. Nine independent functional cases passed on the candidate. The composer runner initially raced Playwright's intercepted-route callback. Waiting for the callback directly resolved the race, and the isolated composer retest passed. The run covers simulated time and provider fixtures as documented above.
+
 The first sweep used desktop Chromium with responsive viewports. Firefox and WebKit binaries were unavailable at that sweep, and installation is in progress. The screen reader, touch hardware, authenticated cloud sync, microphone permissions, and actual Gemini responses are outside the current evidence. Live HTTP checks took place against the public recovery build.
