@@ -1,0 +1,244 @@
+.product-dashboard {
+  --desk-canvas: #f7f7f8;
+  --desk-surface: #fff;
+  --desk-ink: #14213b;
+  --desk-muted: #46536c;
+  --desk-control-stroke: #687692;
+  --desk-rule: #d4dbe7;
+  --desk-action: #002fa7;
+  --desk-action-hover: #002681;
+  --desk-action-pressed: #001e67;
+  --desk-on-action: #fff;
+  --desk-focus: #002fa7;
+  --desk-selected: #eaf0ff;
+  --desk-control-radius: 6px;
+  --desk-surface-radius: 8px;
+  --desk-target: 44px;
+  --desk-feedback: 100ms;
+  --desk-gutter: 32px;
+}
+
+[data-theme="dark"] .product-dashboard {
+  --desk-canvas: #111723;
+  --desk-surface: #182131;
+  --desk-ink: #f4f7ff;
+  --desk-muted: #b9c5dc;
+  --desk-control-stroke: #7c8ba5;
+  --desk-rule: #36445a;
+  --desk-action: #abc1ff;
+  --desk-action-hover: #c1d1ff;
+  --desk-action-pressed: #9bb3fa;
+  --desk-on-action: #101c37;
+  --desk-focus: #b1c5ff;
+  --desk-selected: #263858;
+}
+
+.product-dashboard:is([data-app-view="home"], [data-app-view="dashboard"]) {
+  background: var(--desk-canvas);
+  color: var(--desk-ink);
+}
+
+.workspace-skip-link {
+  position: fixed;
+  z-index: 50;
+  inset: var(--space-8) auto auto var(--space-8);
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--desk-control-radius);
+  background: var(--desk-surface);
+  color: var(--desk-action);
+  text-decoration: underline;
+}
+
+.workspace-skip-link:not(:focus) {
+  clip-path: inset(50%);
+}
+
+.product-dashboard :is(#primarySidebar, .product-top) {
+  background: var(--desk-surface);
+  border-color: var(--desk-rule);
+  color: var(--desk-ink);
+}
+
+#primarySidebar .wordmark { color: var(--desk-ink); }
+#primarySidebar .wordmark span { color: var(--desk-action); }
+
+#primarySidebar a[data-view] {
+  color: var(--desk-muted);
+  border-radius: var(--desk-control-radius);
+  border-inline-start: 2px solid transparent;
+}
+
+#primarySidebar a[data-view][aria-current="page"] {
+  color: var(--desk-action);
+  background: var(--desk-selected);
+  border-inline-start-color: var(--desk-action);
+}
+
+.product-dashboard .product-top {
+  min-height: 60px;
+  padding-inline: var(--desk-gutter);
+  gap: var(--space-8);
+  justify-content: flex-start;
+}
+
+.product-top .workspace-view-label {
+  color: var(--desk-ink);
+  margin-inline-end: auto;
+}
+
+.product-top :is(button, .master-profile, input) {
+  border-radius: var(--desk-control-radius);
+  border-color: var(--desk-control-stroke);
+  color: var(--desk-ink);
+  background: var(--desk-surface);
+}
+
+.product-top :is(#productMenu, #productTheme, .home-mode-switch, .master-profile) {
+  min-height: var(--desk-target);
+  min-width: var(--desk-target);
+}
+
+.product-top #productMenu svg {
+  display: block;
+}
+
+.product-dashboard :is(.workspace-skip-link, #appMain, #primarySidebar a, #primarySidebar button, #primarySidebar select, .product-top button, .product-top a, .product-top input):focus-visible {
+  outline: 2px solid var(--desk-focus);
+  outline-offset: 2px;
+}
+
+.product-dashboard #appMain:focus-visible { outline-offset: -2px; }
+
+.product-dashboard :is(#primarySidebar a[data-view], .product-top button, .product-top a, .master-home-mode button):is(:hover, :active) {
+  transform: none;
+}
+
+@media (hover: hover) {
+  #primarySidebar a[data-view]:hover,
+  .product-top :is(button, .master-profile):hover {
+    color: var(--desk-action);
+    background: var(--desk-selected);
+  }
+}
+
+@media (min-width: 1200px) {
+  .product-dashboard { --desk-gutter: clamp(40px, 3.4vw, 48px); }
+}
+
+@media (min-width: 701px) {
+  .product-dashboard.dashboard-collapsed .product-top,
+  .product-dashboard.dashboard-collapsed .workspace-wrap {
+    margin-left: 76px;
+  }
+
+  .dashboard-collapsed #primarySidebar nav > a {
+    min-width: 44px;
+  }
+
+  .dashboard-collapsed #primarySidebar a[data-tooltip]:is(:hover, :focus-visible)::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    z-index: 1;
+    inset-inline-start: calc(100% + 8px);
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+    padding: 5px 9px;
+    border-radius: var(--desk-control-radius);
+    background: var(--desk-ink);
+    color: var(--desk-surface);
+    font-size: .8rem;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+}
+
+@media (max-width: 700px) {
+  #primarySidebar[inert] { visibility: visible; }
+}
+
+@media (max-width: 959px) {
+  .product-dashboard { --desk-gutter: 24px; }
+}
+
+@media (max-width: 1024px) {
+  .product-top .home-mode-switch { margin-inline-end: auto; }
+}
+
+@media (max-width: 599px) {
+  .product-dashboard { --desk-gutter: 16px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #primarySidebar a[data-view], .product-top :is(button, .master-profile) {
+    transition: color var(--desk-feedback), background-color var(--desk-feedback), border-color var(--desk-feedback);
+  }
+}
+
+.home-hero .home-greeting {
+  margin: 0 0 4px;
+  color: var(--desk-muted, var(--text-secondary));
+}
+
+.home-composer #homeQuestion {
+  max-height: 15rem;
+}
+
+.home-staged-files,
+.home-study-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.home-staged-files {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-staged-files > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline-start: 8px;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--desk-rule, var(--border));
+  border-radius: var(--desk-control-radius, 6px);
+}
+
+.home-staged-files span {
+  overflow-wrap: anywhere;
+}
+
+.home-staged-files button,
+.home-study-suggestions button {
+  min-height: 44px;
+}
+
+.home-staged-files[hidden],
+.home-study-suggestions button[hidden],
+.home-composer [data-file-status]:empty {
+  display: none;
+}
+
+.home-study-suggestions {
+  margin-block: 10px 4px;
+}
+
+.home-study-suggestions button {
+  text-align: start;
+  color: var(--desk-action, var(--primary));
+  border-color: var(--desk-rule, var(--border));
+  background: var(--desk-surface, var(--surface));
+}
+
+.home-composer.is-file-drop-active {
+  outline: 2px dashed var(--desk-focus, var(--primary));
+  outline-offset: 3px;
+}
+
+.home-composer [data-file-status] {
+  margin: 6px 0 0;
+  font-size: .85rem;
+}

@@ -1,7 +1,7 @@
 {
-  "uiBuild": "omnilearn-recovery-candidate-3",
+  "uiBuild": "omnilearn-home-dashboard-redesign",
   "sourceCommit": null,
-  "baseCommit": "1411bfca4c0a12dfd4814fd84b45b90ec2c7a66c",
-  "design": "Source-based study shortcuts on Home, library-first Dashboard, and a guided Landing",
+  "baseCommit": "d0016452d75f352af79276d7d3a4a0a5dcb2b63e",
+  "design": "Home tutor and material intake, Dashboard activity and persistent focus timer",
   "status": "candidate"
 }

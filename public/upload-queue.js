@@ -99,15 +99,20 @@
       }
     } finally {running=false;if(tasks.some(t=>t.state==='queued'))queueMicrotask(pump);}
   }
+  function fileError(file) {
+    const ext='.'+file.name.split('.').pop().toLowerCase();
+    const allowed=window.OmniCapabilities?.extensions || ['.pdf','.docx','.pptx','.xlsx','.txt','.png','.jpg','.jpeg','.mp3','.wav','.mp4','.mov','.m4a','.webm','.srt','.vtt'];
+    return !allowed.includes(ext) || !file.size || file.size>(window.OmniCapabilities?.maxFileBytes || 15*1024*1024)
+      ? file.name+': format, ukuran, atau isi file tidak valid.' : '';
+  }
   async function enqueue(files) {
     const selected=Array.from(files || []), limit=window.OmniCapabilities?.maxFilesPerQueue || 5;
-    if(selected.length+tasks.filter(t=>['queued','running','failed','cancelled'].includes(t.state)).length>limit) {toast('Maksimal lima file aktif. Tutup status lama sebelum menambah file.');return;}
-    if(busy || uploadInFlight) {toast('Tunggu proses saat ini sebelum menambah unggahan.');return;}
+    if(selected.length+tasks.filter(t=>['queued','running','failed','cancelled'].includes(t.state)).length>limit) {toast('Maksimal lima file aktif. Tutup status lama sebelum menambah file.');return [];}
+    if(busy || uploadInFlight) {toast('Tunggu proses saat ini sebelum menambah unggahan.');return [];}
     const added=[];
     for(const file of selected) {
-      const ext='.'+file.name.split('.').pop().toLowerCase();
-      const allowed=window.OmniCapabilities?.extensions || ['.pdf','.docx','.pptx','.xlsx','.txt','.png','.jpg','.jpeg','.mp3','.wav','.mp4','.mov','.m4a','.webm','.srt','.vtt'];
-      if(!allowed.includes(ext) || !file.size || file.size>(window.OmniCapabilities?.maxFileBytes || 15*1024*1024)) {toast(file.name+': format, ukuran, atau isi file tidak valid.');continue;}
+      const error = fileError(file);
+      if(error) {toast(error);continue;}
       if(tasks.some(t=>t.file && t.file.name===file.name && t.file.size===file.size && t.file.lastModified===file.lastModified)) {toast('File sudah ada dalam antrean.');continue;}
       const task={sourceId:crypto.randomUUID(),file,name:file.name,state:'queued',requestId:generateClientRequestId('upload')};
       tasks.push(task);added.push(task);
@@ -118,12 +123,13 @@
       catch(error) {task.state='failed';task.message=error.message;}
     }
     draw();await pump();
+    return added.map(task => task.file);
   }
   document.addEventListener('paste',event=>{
     const files=Array.from(event.clipboardData?.files || []);
     if(files.length && !event.target.closest('input,textarea,[contenteditable=true]')) {event.preventDefault();enqueue(files);}
   });
-  window.OmniUploads={enqueue,hasPending:()=>running || tasks.some(t=>t.state==='queued'),restore() {
+  window.OmniUploads={enqueue,fileError,hasPending:()=>running || tasks.some(t=>t.state==='queued'),restore() {
     for(const source of OmniProduct.snapshot().sources) {
       if(source.meta?.uploadState && source.meta.uploadState!=='completed')
         tasks.push({sourceId:source.id,name:source.name,state:'failed',message:'Unggahan belum selesai. File asli dapat dicoba kembali.',requestId:generateClientRequestId('upload')});

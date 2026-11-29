@@ -26,7 +26,6 @@ async function startServer() {
 async function open(base,view) {
   await page.goto(base+'/dashboard?view='+view);
   await page.locator(view==='home'?'.home-composer':'.dashboard-focus [data-clock]').waitFor();
-  if(view==='home') await page.locator('.home-hero img').evaluate(image=>image.decode());
   await page.evaluate(()=>document.fonts.ready);
   await page.evaluate(()=>scrollTo(0,0));
 }
@@ -43,12 +42,11 @@ async function checkLayout(view,width,theme) {
       overflowingElements:[...document.querySelectorAll('main *')].filter(node=>{
         const r=node.getBoundingClientRect();return r.width>0 && (r.right>innerWidth+1 || r.left< -1);
       }).map(node=>node.tagName+'.'+node.className).slice(0,8),
-      mascot:box('.home-hero img'),header:box('.product-top'),composer:box('.home-composer'),
+      header:box('.product-top'),composer:box('.home-composer'),
       send:box('.home-composer [type=submit]'),hero:box('.home-hero'),library:box('.dashboard-resources'),timer:box('.dashboard-focus'),
       level:box('.dashboard-level'),stats:box('.dashboard-summary'),
       homeLibrary:box('.home-library'),homeTools:box('.home-library-layout > .home-secondary-tools'),
       inputBorder:input?getComputedStyle(input).borderTopWidth:null,
-      imageLoaded:document.querySelector('.home-hero img')?.naturalWidth>0,
       theme:document.documentElement.dataset.theme,scrollY,
       profileLines:(()=>{const range=document.createRange();range.selectNodeContents(document.querySelector('.master-profile'));return range.getClientRects().length;})(),
     };
@@ -58,23 +56,22 @@ async function checkLayout(view,width,theme) {
   assert.equal(measurements.overflow,false,JSON.stringify(measurements));
   assert.deepEqual(measurements.overflowingElements,[],JSON.stringify(measurements));
   if(view==='home') {
-    assert.equal(measurements.inputBorder,'0px','Textarea must not create a nested border');
-    assert.equal(measurements.imageLoaded,true,'Mascot must load');
-    assert.ok(measurements.mascot.y>=measurements.header.bottom,'Mascot must not sit beneath the header');
+    assert.ok(parseFloat(measurements.inputBorder)>0,'Textarea must have a visible boundary');
+    assert.ok(measurements.hero.y>=measurements.header.bottom,'The Home heading must remain below the header');
     assert.ok(measurements.send.bottom<=900,'Send action must fit initial viewport');
     assert.equal(await page.locator('.home-learning-stage>.home-session').count(),1);
     assert.ok(measurements.composer.y>=measurements.hero.bottom,'Tutor starts beneath the hero');
-    assert.ok(Math.abs(measurements.mascot.x+measurements.mascot.width/2-measurements.composer.x-measurements.composer.width/2)<2,'Mascot and tutor share a center line');
     assert.ok(measurements.homeLibrary.y>=measurements.composer.bottom,'The saved library follows the tutor');
     if (width >= 1100) assert.ok(measurements.homeTools.x>=measurements.homeLibrary.x+measurements.homeLibrary.width,'Tools sit alongside the library');
     else assert.ok(measurements.homeTools.y>=measurements.homeLibrary.bottom,'Tools follow the library on narrow screens');
   } else {
     assert.ok(measurements.level.y>=measurements.stats.bottom,'Level panel follows statistics');
-    if (width >= 1100) {
+    assert.ok(measurements.library.y>=measurements.stats.bottom,'The collection follows the dashboard totals');
+    if (width > 820) {
       assert.ok(measurements.timer.x>=measurements.library.x+measurements.library.width,'Focus sits alongside the collection');
-      assert.ok(Math.abs(measurements.stats.y-measurements.library.y)<2,'Study planning aligns with the collection');
+      assert.ok(Math.abs(measurements.timer.y-measurements.library.y)<2,'Focus and the collection share the first content row');
     } else {
-      assert.ok(measurements.stats.y>=measurements.library.bottom,'Progress follows the collection on narrow screens');
+      assert.ok(measurements.timer.y>=measurements.library.bottom,'Focus follows the collection on narrow screens');
       assert.ok(Math.abs(measurements.stats.width-measurements.library.width)<2,'Collection spans the dashboard on narrow screens');
     }
   }
@@ -121,7 +118,6 @@ async function run() {
       for(const view of ['home','dashboard']) {
         await page.evaluate(value=>OmniProduct.navigate(value),view);
         await page.locator(view==='home'?'.home-composer':'.dashboard-focus [data-clock]').waitFor();
-        if(view==='home') await page.locator('.home-hero img').evaluate(image=>image.decode());
         await checkLayout(view,width,theme);
       }
     }
@@ -138,8 +134,7 @@ async function run() {
   assert.equal(await input.getAttribute('maxlength'),'8000');
   await input.fill('Synthetic study question retained after an unavailable provider.');
   await input.focus();
-  assert.equal(await input.evaluate(node=>getComputedStyle(node).outlineStyle),'none');
-  assert.equal(await page.locator('.home-composer').evaluate(node=>getComputedStyle(node).outlineStyle),'solid');
+  assert.equal(await input.evaluate(node=>getComputedStyle(node).outlineStyle),'solid');
   let releaseInference;
   holdInference=new Promise(resolve=>{releaseInference=resolve;});
   const started=new Promise(resolve=>{inferenceStarted=resolve;});
@@ -161,11 +156,15 @@ async function run() {
   await input.fill('Draft for navigation and refresh');
   await page.evaluate(()=>OmniProduct.navigate('dashboard'));
   await page.locator('.dashboard-focus').waitFor();
-  await page.locator('[data-timer=start]').click();
-  assert.equal(await page.locator('[data-timer=pause]').evaluate(node=>node===document.activeElement),true);
-  await page.locator('[data-timer=pause]').click();
-  assert.equal(await page.locator('[data-timer=start]').evaluate(node=>node===document.activeElement),true);
-  assert.equal(await page.locator('[data-timer=start]').isEnabled(),true);
+  await page.getByRole('button',{name:'Mulai',exact:true}).click();
+  const pause = page.getByRole('button',{name:'Jeda',exact:true});
+  await pause.waitFor();
+  assert.equal(await pause.evaluate(node=>node===document.activeElement),true);
+  await pause.click();
+  const resumeTimer = page.getByRole('button',{name:'Lanjutkan',exact:true});
+  await resumeTimer.waitFor();
+  assert.equal(await resumeTimer.evaluate(node=>node===document.activeElement),true);
+  assert.equal(await resumeTimer.isEnabled(),true);
   await page.locator('[data-timer=reset]').click();
   await page.goBack();
   await page.locator('.home-composer').waitFor();
@@ -183,7 +182,7 @@ async function run() {
   assert.equal(await page.locator('dialog[open]').count(),0);
   assert.equal(await paste.evaluate(node=>node===document.activeElement),true);
   const chooser=page.waitForEvent('filechooser');
-  await page.locator('.home-composer [data-upload]').click();
+  await page.locator('.home-composer [data-home-picker]').click();
   await (await chooser).setFiles([]);
   assert.equal(await page.locator('.home-composer').isVisible(),true,'Canceling the file picker must keep Home visible');
   await page.locator('.home-composer [data-transcript]').click();
@@ -218,7 +217,7 @@ async function run() {
   const picker = page.getByRole('dialog',{name:'Pilih materi',exact:true});
   await picker.getByRole('button',{name:/Lingkaran/}).click();
   assert.equal(await input.inputValue(),'Draft for navigation and refresh');
-  assert.equal(await sourceTools.getByRole('button',{name:'Susun bab'}).evaluate(node=>node===document.activeElement),true);
+  assert.equal(await page.getByRole('button',{name:'Ganti materi',exact:true}).evaluate(node=>node===document.activeElement),true);
   await page.getByRole('button',{name:'Tanya umum',exact:true}).click();
   assert.equal(await page.getByRole('button',{name:'Tanya umum',exact:true}).getAttribute('aria-pressed'),'true');
   for (const width of [360,390,1440]) {
@@ -271,10 +270,11 @@ async function run() {
   await page.getByRole('heading',{name:'Bayangan Bumi',exact:true}).waitFor();
   await page.evaluate(()=>OmniProduct.navigate('home'));
   const uploadChooser = page.waitForEvent('filechooser');
-  await page.locator('.home-composer [data-upload]').click();
+  await page.locator('.home-composer [data-home-picker]').click();
   await (await uploadChooser).setFiles({
     name:'gerak-benda.txt', mimeType:'text/plain', buffer:Buffer.from('Benda bergerak saat posisinya berubah terhadap titik acuan.'),
   });
+  await page.getByRole('button',{name:'Unggah 1 file',exact:true}).click();
   const uploadQueue = page.getByRole('region',{name:'Antrean unggahan'});
   await uploadQueue.getByRole('textbox',{name:'Judul topik'}).fill('Gerak benda');
   await uploadQueue.getByRole('button',{name:'Simpan judul'}).click();

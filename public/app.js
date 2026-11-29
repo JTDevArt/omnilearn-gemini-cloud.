@@ -400,9 +400,18 @@ function setBusy(value) {
   dropzone.classList.toggle('disabled', Boolean(value || uploadInFlight));
   dropzone.setAttribute('aria-disabled', (value || uploadInFlight) ? 'true' : 'false');
   document.querySelectorAll('.tab').forEach(button => { button.disabled = value || uploadInFlight; });
+  refreshChatControls();
+}
+
+function refreshChatControls() {
+  const blocked = busy || uploadInFlight;
+  const source = window.OmniProduct?.getCurrentSource?.();
+  const homeForm = $('homeQuestion')?.form;
   document.querySelectorAll('[data-chat-scope]').forEach(button => {
-    button.disabled = value || uploadInFlight || (button.dataset.chatScope === 'document' && !window.OmniProduct?.getCurrentSource?.());
+    const hasSource = button.form === homeForm ? Boolean(source?.text?.trim()) : Boolean(source);
+    button.disabled = blocked || (button.dataset.chatScope === 'document' && !hasSource);
   });
+  if (homeForm) homeForm.querySelector('[type="submit"]').disabled = blocked || homeForm.hasAttribute('data-submitting');
 }
 
 function setUploadProgress(labelText) {
@@ -586,10 +595,8 @@ async function safeRequestJson(url, options = {}, { timeoutMs = 45000, stageCont
 }
 
 async function askAI(context, externalSignal, onProgress) {
-  if (context.scope === 'document' || context.material.trim()) {
-    onProgress('Memeriksa materi…');
-    await window.OmniProduct?.ensureAnalysis(externalSignal);
-  }
+  if (context.scope === 'document' && !context.material?.trim())
+    throw new Error('Tinjau teks sumber sebelum bertanya.');
   onProgress('Menyusun penjelasan…');
   const data = await safeRequestJson('/api/chat', {
     method: 'POST',

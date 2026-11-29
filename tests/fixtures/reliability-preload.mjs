@@ -14,6 +14,11 @@ globalThis.fetch = async (input, options) => {
   }), { headers: { 'Content-Type':'application/json' } });
   if (mode === 'safety') return response('', 'SAFETY');
   if (mode === 'truncated') return response('', 'MAX_TOKENS');
+  if (mode === 'direct-source-chat') {
+    if (prompt.includes('Analyze only this source')) return error(504, 'Source analysis timed out');
+    if (!prompt.includes('A radius joins the centre to the circle boundary.')) return error(400, 'Missing source excerpt');
+    return response('A radius joins the centre to the circle boundary. [Page 1]');
+  }
   if (prompt.includes('Analyze only this source') && ['citation', 'blueprint-citation', 'encoded-citation'].includes(mode)) {
     const quote = 'A radius joins the centre to the circle boundary.';
     return response(JSON.stringify({

@@ -25,3 +25,10 @@ test('all generation stages reserve visible output beyond their thinking budget'
     }
   }
 });
+
+test('Gemini 4 Hydrogen uses the configured low-latency thinking level', () => {
+  assert.deepEqual(textGenerationConfig('gemini-4-hydrogen', 'LOW', 9000), {
+    thinkingConfig: { thinkingLevel: 'LOW' },
+    maxOutputTokens: 65536
+  });
+});

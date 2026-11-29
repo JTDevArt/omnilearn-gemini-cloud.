@@ -49,7 +49,7 @@
     badge.textContent = profile.name || 'Profil';
     badge.setAttribute('aria-label', `Profil ${profile.name || 'pelajar'}, level ${summary.level}`);
     const title = {
-      home: "Halo, siap belajar hari ini?",
+      home: "Apa yang ingin kamu pahami?",
       dashboard: "Ringkasan belajarmu",
       notes: "Catatan",
       subjects: "Mata Pelajaran",
@@ -60,7 +60,7 @@
       pinned: "Disematkan",
       updates: "Update List",
     }[view];
-    host.innerHTML = window.OmniHtml.sanitize(`<div class="master-heading">${view === "home" ? '<img src="/mascot.svg" width="106" height="106" fetchpriority="high" alt="">' : ''}<div><h1>${title}</h1><p>${view === "home" ? "Mulai dengan pertanyaan. Hubungkan materi saat kamu perlu jawaban dari sumber tertentu." : "Belajar dengan sumber dan progres milikmu sendiri."}</p></div></div>`);
+    host.innerHTML = window.OmniHtml.sanitize(`<div class="master-heading"><div><h1>${title}</h1>${view === "home" ? '' : '<p>Belajar dengan sumber dan progres milikmu sendiri.</p>'}</div></div>`);
     const section = (heading, content) => {
       const node = document.createElement("section");
       node.className = "master-section";
@@ -258,7 +258,7 @@
       const search = dialog.querySelector('input');
       const status = dialog.querySelector('[role=status]');
       const results = dialog.querySelector('ul');
-      const entries = sources.filter(source => source.text?.trim());
+      const entries = api.snapshot().sources.filter(source => source.text?.trim());
       let selected = false;
       function draw() {
         const query = search.value.trim().toLocaleLowerCase('id');
@@ -326,31 +326,52 @@
     if (view === "home") {
       const hero = host.querySelector('.master-heading');
       hero.classList.add('home-hero');
+      if (profile.name?.trim()) {
+        const greeting = document.createElement('p');
+        greeting.className = 'home-greeting';
+        greeting.textContent = 'Halo, ' + profile.name.trim();
+        hero.querySelector('h1').before(greeting);
+      }
+      const desk = document.createElement('div');
+      desk.className = 'home-study-desk';
       const stage = document.createElement('div');
       stage.className = 'home-learning-stage';
-      hero.before(stage);
+      hero.before(desk);
+      desk.append(stage);
       stage.append(hero);
-      hero.querySelector('h1').textContent = 'Apa yang ingin kamu pahami?';
-      hero.querySelector('p').remove();
       const chat = document.createElement('section');
       chat.className = 'home-session';
       chat.setAttribute('aria-label', 'Tutor AI');
       chat.innerHTML = `<form class="home-composer master-composer">
         <label class="home-input-label" for="homeQuestion">Pertanyaan untuk tutor</label>
         <textarea id="homeQuestion" placeholder="Contoh: Mengapa bulan terlihat berubah bentuk?" required maxlength="8000" rows="2"></textarea>
+        <div class="home-chat-settings">
+          <fieldset class="chat-scope"><legend>Konteks jawaban</legend>
+            <button type="button" data-chat-scope="general">Tanya umum</button>
+            <button type="button" data-chat-scope="document" aria-describedby="homeSourceStatus">Berdasarkan materi</button>
+          </fieldset>
+          <section class="home-source-context" aria-label="Sumber tutor">
+            <p class="home-source-selection" role="status"><span id="homeSourceStatus"></span><strong></strong><small class="home-source-file"></small></p>
+            <div class="home-source-actions"><button type="button" data-choose-source aria-haspopup="dialog"></button><button type="button" data-paste-material aria-haspopup="dialog">Tempel materi</button></div>
+          </section>
+        </div>
         <div class="home-composer-actions">
           <button type="button" data-record-audio><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11a6 6 0 0 0 12 0m-6 6v4m-3 0h6"/></svg>Rekam</button>
-          <button type="button" data-upload><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M5 15v5h14v-5"/></svg>Unggah</button>
+          <button type="button" data-home-picker disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M5 15v5h14v-5"/></svg>Unggah</button>
           <button type="button" data-transcript><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>YouTube</button>
           <button class="primary" type="submit">Kirim <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-5 5 5-5 5 5"/></svg></button>
-        </div><span id="recordStatus" role="status"></span>
-      <div class="home-chat-settings">
-        <fieldset class="chat-scope"><legend>Konteks jawaban</legend>
-          <button type="button" data-chat-scope="general">Tanya umum</button>
-          <button type="button" data-chat-scope="document">Berdasarkan materi</button>
-        </fieldset>
-      <div class="home-source-context"><span></span><strong></strong><button type="button" data-choose-source aria-haspopup="dialog"></button><button type="button" data-paste-material aria-haspopup="dialog">Tempel materi</button></div>
-      </div></form>
+        </div>
+        <input id="homeFilePicker" type="file" multiple hidden>
+        <p id="homeDropHint" class="home-drop-hint" hidden>Seret file ke kotak ini atau pilih Unggah.</p>
+        <ul class="home-staged-files" aria-label="File yang dipilih" hidden></ul>
+        <button type="button" data-confirm-files hidden>Unggah file</button>
+        <p data-file-status role="status"></p><span id="recordStatus" role="status"></span>
+      </form>
+      <div class="home-study-suggestions" role="group" aria-label="Saran belajar">
+        <button type="button" data-study-prompt="Jelaskan fotosintesis dengan satu contoh sederhana.">Fotosintesis</button>
+        <button type="button" data-study-prompt="Bantu aku memahami pecahan dengan satu soal latihan.">Latihan pecahan</button>
+        <button type="button" data-study-prompt="Apa inti materi ini? Mulai dari konsep yang paling penting." hidden>Inti materi ini</button>
+      </div>
       <nav class="home-source-tools" aria-label="Alat untuk materi aktif" hidden>
         <button type="button" data-open="journey">Susun bab</button>
         <button type="button" data-open="summary">Ringkasan</button>
@@ -359,42 +380,77 @@
         <button type="button" data-open="map">Mindmap</button>
       </nav>`;
       const selectedSource = api.getCurrentSource();
+      if (!selectedSource?.text?.trim() && api.getChatScope() === 'document') api.setChatScope('general');
       const chatScope = api.getChatScope();
       const context = chat.querySelector('.home-source-context');
       const pick = context.querySelector('[data-choose-source]');
+      const documentScope = chat.querySelector('[data-chat-scope="document"]');
+      const suggestions = chat.querySelector('.home-study-suggestions');
       const sourceTools = chat.querySelector('.home-source-tools');
       const read = sourceTools.querySelector('button');
       const otherSourceTools = sourceTools.querySelectorAll('button:not(:first-child)');
       context.querySelector('[data-paste-material]').onclick = event => openMaterialDialog(event.currentTarget);
       function showSource(source) {
-        context.querySelector('span').textContent = source ? 'Materi aktif' : 'Belum ada materi';
-        context.querySelector('strong').textContent = source ? lessonTitle(source) : '';
+        const hasText = Boolean(source?.text?.trim());
+        const sourceTitle = source ? lessonTitle(source) : '';
+        context.querySelector('span').textContent = hasText ? 'Materi aktif' : source ? 'Teks sumber belum tersedia' : 'Belum ada materi';
+        context.querySelector('strong').textContent = sourceTitle;
+        context.querySelector('.home-source-file').textContent = source?.name !== sourceTitle ? source?.name || '' : '';
         pick.textContent = source ? 'Ganti materi' : 'Pilih materi';
         const hasChapters = Boolean(source?.journey?.chapters?.length);
-        const hasText = Boolean(source?.text?.trim());
+        documentScope.disabled = !hasText;
+        context.classList.toggle('has-active-source', hasText);
         read.dataset.open = hasChapters ? 'learn' : 'journey';
         read.textContent = hasChapters ? 'Baca materi' : 'Susun bab';
         sourceTools.hidden = !hasText && !hasChapters;
+        suggestions.lastElementChild.hidden = !hasText;
         otherSourceTools.forEach(button => { button.hidden = !hasText; });
       }
       showSource(selectedSource);
       for (const choice of chat.querySelectorAll('[data-chat-scope]')) {
         choice.setAttribute('aria-pressed', String(choice.dataset.chatScope === chatScope));
-        choice.disabled = choice.dataset.chatScope === 'document' && !selectedSource;
       }
       stage.append(chat);
       const draftInput = chat.querySelector("textarea");
       try { draftInput.value = sessionStorage.getItem(HOME_DRAFT_KEY) || ''; }
       catch { /* Session storage can be unavailable in private mode. */ }
+      function fitDraft() {
+        draftInput.style.height = 'auto';
+        const border = draftInput.offsetHeight - draftInput.clientHeight;
+        draftInput.style.height = draftInput.scrollHeight + border + 'px';
+      }
+      fitDraft();
       draftInput.addEventListener('input', () => {
+        fitDraft();
         try { sessionStorage.setItem(HOME_DRAFT_KEY, draftInput.value); } catch {}
       });
-      chat.querySelector("form").onsubmit = (e) => {
+      suggestions.onclick = event => {
+        const suggestion = event.target.closest('[data-study-prompt]');
+        if (!suggestion) return;
+        const scope = suggestion === suggestions.lastElementChild ? 'document' : 'general';
+        if (!api.setChatScope(scope)) return;
+        for (const button of chat.querySelectorAll('[data-chat-scope]')) {
+          button.setAttribute('aria-pressed', String(button.dataset.chatScope === api.getChatScope()));
+        }
+        draftInput.value = suggestion.dataset.studyPrompt;
+        draftInput.dispatchEvent(new Event('input'));
+        draftInput.focus();
+      };
+      const form = draftInput.form;
+      import('./home-drop.js').then(({mountHomeFiles}) => {
+        if (!form.isConnected || !window.OmniUploads) return;
+        mountHomeFiles(form, window.OmniUploads, window.OmniCapabilities);
+        form.querySelector('#homeDropHint').hidden = false;
+        form.querySelector('[data-home-picker]').setAttribute('aria-describedby', 'homeDropHint');
+      }).catch(() => {
+        form.querySelector('[data-file-status]').textContent = 'Pemilih file belum tersedia. Kamu bisa unggah melalui halaman Sumber.';
+      });
+      form.onsubmit = (e) => {
         e.preventDefault();
-        const input = chat.querySelector("textarea");
-        const submitted = input.value;
-        const button = chat.querySelector('button[type="submit"]');
+        const submitted = draftInput.value;
+        const button = form.querySelector('button[type="submit"]');
         if (button.disabled) return;
+        form.setAttribute('data-submitting', '');
         button.disabled = true;
         Promise.resolve(api.submitDashboardChat(submitted))
           .then(async result => {
@@ -402,17 +458,20 @@
             const {clearSubmittedDraft} = await import('./home-draft.js');
             let cleared = false;
             try { cleared = clearSubmittedDraft(sessionStorage, HOME_DRAFT_KEY, submitted); } catch {}
-            if (input.value === submitted && (cleared || input.isConnected)) input.value = '';
+            const visibleDraft = document.getElementById('homeQuestion');
+            if (visibleDraft?.value === submitted && (cleared || visibleDraft === draftInput)) {
+              visibleDraft.value = '';
+              visibleDraft.style.height = '';
+            }
           })
           .catch(error => {
-            const status = chat.querySelector('[role="status"]') ||
-              chat.appendChild(document.createElement('p'));
-            status.setAttribute('role','status');
+            const status = chat.querySelector('#recordStatus');
             status.textContent = error?.message || 'Pesan belum terkirim.';
           })
           .finally(() => {
-            button.disabled = false;
-            if (input.isConnected) input.focus();
+            form.removeAttribute('data-submitting');
+            api.refreshChatControls();
+            if (draftInput.isConnected) draftInput.focus();
           });
       };
       const tools = document.createElement('details');
@@ -430,6 +489,13 @@
       quick.className = 'home-quick-section';
       tools.append(quick);
       continuation();
+      const studyContext = document.createElement('aside');
+      studyContext.className = 'home-study-context';
+      studyContext.setAttribute('aria-label', 'Lanjut belajar');
+      const resume = host.querySelector(':scope > .home-continuation');
+      if (resume) studyContext.append(resume);
+      else studyContext.append(window.OmniHtml.fragment('<h2>Lanjut belajar</h2><p>Materi yang kamu buka akan muncul di sini.</p><a href="/dashboard?view=dashboard" data-view="dashboard">Buka Dashboard</a>'));
+      desk.append(studyContext);
       const collection = library(false, 'Catatan belajarmu');
       collection.classList.add('home-library', 'workspace-library');
       collection.querySelector('h2').insertAdjacentHTML('afterend', '<a class="manage-folders" href="/dashboard?view=subjects" data-view="subjects">Kelola folder</a>');
@@ -440,28 +506,30 @@
       pick.onclick = () => openSourcePicker(pick, source => {
         showSource(source);
         for (const button of chat.querySelectorAll('[data-chat-scope]')) {
-          button.disabled = false;
-          button.setAttribute('aria-pressed', String(button.dataset.chatScope === 'document'));
+          button.setAttribute('aria-pressed', String(button.dataset.chatScope === api.getChatScope()));
         }
-        read.focus();
+        pick.focus();
       });
     }
     if (view === "dashboard") {
-      const hour = new Date().getHours();
+      const hour = Number(new Intl.DateTimeFormat('id-ID', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Jakarta' }).format());
       host.querySelector('h1').textContent = `Selamat ${hour < 11 ? 'pagi' : hour < 15 ? 'siang' : hour < 18 ? 'sore' : 'malam'}${profile.name ? ', ' + profile.name : ''}!`;
       host.querySelector('.master-heading').insertAdjacentHTML('beforeend', '<button type="button" class="primary" data-create-note>Buat Catatan</button>');
       host.querySelector('[data-create-note]').onclick = event => openMaterialDialog(event.currentTarget, true);
       host.querySelector('.master-heading p').textContent=summary.answered
         ? summary.answered+' jawaban kuis tersimpan'+(summary.accuracy===null?'':' · '+summary.accuracy+'% benar')
         : 'Progres belajar dan materi tersimpan.';
-      continuation();
       const summaryItems = [
-        [dashboard.notes, 'Catatan ditulis', 'notes', 'M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5'],
+        [dashboard.materials, 'Materi tersimpan', 'notes', 'M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5'],
         [summary.streak, 'Hari beruntun', 'streaks', 'M12 3c1 5 6 6 6 11a6 6 0 1 1-12 0c0-3 2-5 3-6 0 3 1 4 3 4 1-3 1-6 0-9Z'],
         [metrics.cardsDue, 'Flashcard siap diulang', dashboard.reviewSourceId ? 'cards' : 'notes', 'M5 7h15v13H5zM3 16V3h14M8 11h9m-9 4h6'],
-        [dashboard.exams, 'Ujian selesai', 'exams', 'M7 5h12v15H7zM4 17V3h12m-6 7h6m-6 4h4']
+        [dashboard.focusMinutes, 'Menit fokus', '#dashboard-focus', 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18']
       ];
-      host.insertAdjacentHTML('beforeend',window.OmniHtml.sanitize('<div class="master-stats dashboard-summary">'+summaryItems.map(([value,label,route,path])=>'<a href="/dashboard?view='+route+'" data-view="'+route+'"'+(route === 'cards' ? ' data-review-due' : '')+'><i class="dashboard-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg></i><div><strong>'+escape(value)+'</strong><span>'+escape(label)+'</span></div></a>').join('')+'</div>'));
+      host.append(window.OmniHtml.fragment(`<div class="master-stats dashboard-summary">${summaryItems.map(([value, label, route, path]) => {
+        const navigation = route.startsWith('#') ? `href="${route}" data-focus-shortcut`
+          : `href="/dashboard?view=${route}" data-view="${route}"${route === 'cards' ? ' data-review-due' : ''}`;
+        return `<a ${navigation}><i class="dashboard-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg></i><div><strong>${escape(value)}</strong><span>${escape(label)}</span></div></a>`;
+      }).join('')}</div>`));
       const level = section('Progres level', window.OmniHtml.fragment(`<div class="progress-level"><div><strong>Level ${metrics.level}</strong><span>${metrics.xp} XP</span></div><progress max="100" value="${metrics.levelProgress}" aria-label="Progres XP">${metrics.levelProgress}%</progress><p>${metrics.nextLevelXp-metrics.xp} XP menuju level ${metrics.level+1}</p></div>`));
       level.classList.add('dashboard-level');
       host.querySelector('[data-review-due]')?.addEventListener('click', event => {
@@ -470,30 +538,75 @@
         event.stopPropagation();
         if (api.selectSource(dashboard.reviewSourceId)) api.navigate('cards');
       });
-      const collection = library(false, 'Catatan belajarmu');
-      collection.classList.add('dashboard-resources', 'workspace-library');
+      continuation();
       const timer = section('Timer fokus', window.OmniHtml.fragment('<div class="focus-timer"></div>'));
       timer.classList.add('dashboard-focus');
+      timer.id = 'dashboard-focus';
+      timer.tabIndex = -1;
+      host.querySelector('[data-focus-shortcut]').addEventListener('click', event => {
+        event.preventDefault();
+        timer.focus();
+      });
+      const chart = section('Aktivitas belajar', window.OmniHtml.fragment(`
+        <label class="dashboard-period">Periode
+          <select><option value="7">7 hari</option><option value="14">14 hari</option><option value="30">30 hari</option></select>
+        </label>
+        <div class="dashboard-chart"></div><p>Jumlah aktivitas per hari · Waktu Jakarta<span data-chart-hint hidden> · Geser untuk melihat semua tanggal</span></p>`));
+      chart.classList.add('dashboard-weekly');
+      const chartBars = chart.querySelector('.dashboard-chart');
+      const period = chart.querySelector('select');
+      const recent = section('Aktivitas terbaru', window.OmniHtml.fragment('<div data-history></div>'));
+      recent.classList.add('dashboard-recent');
+      const dates = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+      const labels = { lesson: 'Bab dipelajari', quiz: 'Jawaban kuis', review: 'Ulangan flashcard', note: 'Catatan disimpan', focus: 'Sesi fokus selesai' };
+      function drawActivity() {
+        const activity = api.snapshot().activity;
+        const totals = dashboardMetrics(sources, profile, activity, Date.now(), Number(period.value));
+        host.querySelector('[data-focus-shortcut] strong').textContent = totals.focusMinutes.toLocaleString('id-ID');
+        host.querySelector('.dashboard-summary [data-view=streaks] strong').textContent = activitySummary(activity).streak;
+        const max = Math.max(1, ...totals.week.map(day => day.count));
+        chartBars.replaceChildren(window.OmniHtml.fragment(`<ol class="study-chart-bars${totals.week.length > 7 ? ' is-expanded' : ''}" role="list" aria-label="Aktivitas harian">${totals.week.map(day => {
+          const label = dates.format(new Date(day.day + 'T00:00:00Z'));
+          return `<li aria-label="${label}, ${day.count} aktivitas">
+            <span class="study-chart-track" aria-hidden="true"><span style="--activity:${day.count / max}"></span></span>
+            <strong aria-hidden="true">${day.count}</strong><time datetime="${day.day}" aria-hidden="true">${label}</time></li>`;
+        }).join('')}</ol>`));
+        const bars = chartBars.querySelector('ol');
+        const canScroll = bars.scrollWidth > bars.clientWidth;
+        chart.querySelector('[data-chart-hint]').hidden = !canScroll;
+        if (canScroll) {
+          bars.tabIndex = 0;
+          bars.scrollLeft = bars.scrollWidth;
+        }
+        recent.querySelector('[data-history]').replaceChildren(window.OmniHtml.fragment(totals.recent.length
+          ? `<ul class="dashboard-activity">${totals.recent.map(event => {
+            const detail = event.type === 'focus' ? `${Number(event.minutes) || 0} menit` : event.topic;
+            const day = escape(event.day);
+            const timestamp = Date.parse(event.day + 'T00:00:00Z');
+            return `<li><span><strong>${escape(labels[event.type] || 'Aktivitas belajar')}</strong>${detail ? `<span>${escape(detail)}</span>` : ''}</span>
+              <time datetime="${day}">${Number.isFinite(timestamp) ? dates.format(timestamp) : day}</time></li>`;
+          }).join('')}</ul>`
+          : '<p class="master-empty">Belum ada aktivitas belajar. Selesaikan bab, jawab kuis, atau mulai sesi fokus.</p>'));
+      }
+      period.onchange = drawActivity;
+      drawActivity();
       import('./focus-timer.js').then(({ mountTimer }) => {
-        if (timer.isConnected) mountTimer(timer.querySelector('.focus-timer'), api);
+        if (timer.isConnected) mountTimer(timer.querySelector('.focus-timer'), api, drawActivity);
       }).catch(() => { timer.querySelector('.focus-timer').textContent = 'Timer belum tersedia.'; });
-      const weekMax=Math.max(1,...dashboard.week.map(day=>day.count));
-      section('Progres mingguan', window.OmniHtml.fragment(`<div class="dashboard-week">${dashboard.week.map(day=>`<div><div class="dashboard-bar" aria-hidden="true"><span style="--activity:${day.count / weekMax}"></span></div><strong>${day.count}</strong><time datetime="${day.day}">${escape(new Date(day.day+'T00:00:00Z').toLocaleDateString('id-ID',{weekday:'short',timeZone:'UTC'}))}</time></div>`).join('')}</div><p>Jumlah aktivitas per hari. Waktu Jakarta.</p>`)).classList.add('dashboard-weekly');
-      section('Aktivitas terbaru', window.OmniHtml.fragment(dashboard.recent.length ? `<ul class="dashboard-activity">${dashboard.recent.map(event=>`<li><span><strong>${escape(({lesson:'Pelajaran',quiz:'Kuis',review:'Flashcard',note:'Catatan'})[event.type] || 'Aktivitas')}</strong><span>${escape(event.topic || 'Belajar')}</span></span><time datetime="${escape(event.day)}">${escape(event.day)}</time></li>`).join('')}</ul>` : '<p class="master-empty">Belum ada aktivitas. Mulai belajar untuk melihat progresmu.</p>')).classList.add('dashboard-recent');
-      const planning = document.createElement('aside');
-      planning.className = 'dashboard-planning-column';
-      planning.setAttribute('aria-label', 'Progres, fokus, dan aktivitas');
-      const stats = host.querySelector('.dashboard-summary');
-      planning.append(stats, level, timer, host.querySelector('.dashboard-weekly'), host.querySelector('.dashboard-recent'));
+      const overview = document.createElement('div');
+      overview.className = 'dashboard-overview dashboard-progress-layout';
+      const collection = library(false, 'Materi belajarmu');
+      collection.classList.add('dashboard-resources', 'workspace-library');
       const subjectsLink = document.createElement('a');
       subjectsLink.className = 'manage-folders';
       subjectsLink.href = '/dashboard?view=subjects';
       subjectsLink.dataset.view = 'subjects';
       subjectsLink.textContent = dashboard.subjects ? dashboard.subjects + ' mata pelajaran' : 'Kelola mata pelajaran';
       collection.querySelector('h2').after(subjectsLink);
-      const overview = document.createElement('div');
-      overview.className = 'dashboard-overview';
-      overview.append(collection, planning);
+      const planning = document.createElement('div');
+      planning.className = 'dashboard-planning-column';
+      planning.append(timer, level);
+      overview.append(collection, planning, chart, recent);
       host.append(overview);
       const video = section(
         "Lanjutkan dari video",
@@ -628,7 +741,7 @@
         return `<span class="${count?'studied':''}" title="${day}: ${count} aktivitas" aria-hidden="true"></span>`;
       }).join('')}</div></div><div class="activity-legend"><span><i aria-hidden="true"></i>Belum tercatat</span><span><i class="studied" aria-hidden="true"></i>Ada aktivitas</span></div><p class="activity-footnote">Riwayat dibatasi 1.000 aktivitas terbaru. Warna menunjukkan aktivitas, bukan tingkat penguasaan.</p>`));
       calendar.classList.add('activity-calendar-panel');
-      const labels={lesson:'Bab dipelajari',quiz:'Jawaban kuis',review:'Ulangan flashcard',note:'Catatan disimpan'};
+      const labels={lesson:'Bab dipelajari',quiz:'Jawaban kuis',review:'Ulangan flashcard',note:'Catatan disimpan',focus:'Sesi fokus selesai'};
       const history = section('Riwayat terbaru', window.OmniHtml.fragment(events.length ? `<ul class="study-history">${events.slice(-20).reverse().map(event=>`<li><div><strong>${escape(labels[event.type]||'Aktivitas belajar')}</strong><p>${escape(event.topic||'Tanpa topik')}</p></div><div><time datetime="${escape(event.day)}">${escape(event.day)}</time><span>${Number(event.points)||0} XP</span></div></li>`).join('')}</ul>` : `<div class="progress-empty"><h3>Mulai dari satu pelajaran</h3><p>Selesaikan bab, jawab kuis, atau ulangi flashcard. Aktivitasmu akan tercatat di sini.</p>${action('Buka materi','notes')}</div>`));
       const activityLayout = document.createElement('div');
       activityLayout.className = 'management-columns';
