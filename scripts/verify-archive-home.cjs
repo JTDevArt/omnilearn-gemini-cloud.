@@ -83,7 +83,7 @@ async function run() {
     await page.locator('.dashboard-resources').getByRole('button',{name:'Catatan fisika',exact:true}).waitFor();
     await page.reload();
     await page.locator('.dashboard-resources').getByRole('button',{name:'Catatan fisika',exact:true}).waitFor();
-    assert.equal(await page.locator('.dashboard-summary a').filter({hasText:'Catatan ditulis'}).locator('strong').textContent(),'1');
+    assert.equal(await page.locator('.dashboard-summary a').filter({hasText:'Materi tersimpan'}).locator('strong').textContent(),'3');
     await page.getByRole('combobox',{name:'Urutan',exact:true}).selectOption('title');
     assert.deepEqual(await page.locator('.dashboard-resources h3').allTextContents(),['Catatan fisika','Ikatan kimia','Sistem pencernaan']);
     const checks=[];

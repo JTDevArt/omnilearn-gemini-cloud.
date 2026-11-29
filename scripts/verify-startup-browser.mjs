@@ -19,7 +19,7 @@ try {
   const splash = page.locator('#appStartup');
   await splash.getByRole('status').getByText('Membuka ruang belajar…',{exact:true}).waitFor();
   assert.equal(await splash.evaluate(element=>element.getAnimations({subtree:true}).length),0);
-  assert.equal(await page.getByRole('button',{name:'Buka atau tutup sidebar'}).isVisible(),false);
+  assert.equal(await page.getByRole('button',{name:'Menu navigasi'}).isVisible(),false);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await accountStatus.fulfill({json:{configured:false}});
   await splash.waitFor({state:'hidden'});

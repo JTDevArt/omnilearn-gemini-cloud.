@@ -88,7 +88,8 @@ export function mountTimer(host, api, onComplete = () => {}) {
     if (clock.textContent !== nextTime) clock.textContent = nextTime;
     clock.setAttribute('aria-label', timer.mode === 'break' ? 'Sisa waktu istirahat' : 'Sisa waktu fokus');
     modeLabel.textContent = timer.mode === 'break' ? 'Waktu istirahat' : 'Sesi fokus';
-    const label = timer.running ? 'Jeda' : seconds === 0 ? 'Mulai lagi' : seconds < total ? 'Lanjutkan' : 'Mulai';
+    const paused = timer.startedAt !== undefined || seconds < total;
+    const label = timer.running ? 'Jeda' : seconds === 0 ? 'Mulai lagi' : paused ? 'Lanjutkan' : 'Mulai';
     if (toggle.textContent !== label) toggle.textContent = label;
     progress.value = Math.min(100, Math.max(0, (1 - millisecondsLeft(timer, Date.now()) / (total * 1000)) * 100));
     minutes.disabled = timer.running || saving;
