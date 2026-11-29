@@ -8,8 +8,8 @@
 | Preview project protection | PASS | Vercel project `omnilearn-gemini-cloud-i7i9` uses Vercel Authentication with `all_except_custom_domains`. The production domain is unbound to any preview branch. Direct anonymous and authorized probes remain separate gates below. |
 | Local build and browser QA | PARTIAL | Build, lint, 24 Chromium layout checks, and the tracked browser integration passed. The test exercised real local TXT upload and storage with declared fixtures for Gemini and YouTube playback. Full serial Node runs recorded 207 and 191 passes of 208. HTTP fixture startups timed out. An individually retried fixture passed. |
 | Private preview access and runtime | PASS | Vercel build is Ready. Anonymous Home request returned HTTP 302 to Vercel Authentication. Authorized Home, Dashboard, core assets, and health returned HTTP 200. Health identified build `omnilearn-home-dashboard-redesign`. Deployed product commit `40a216d8686a5554e38e2470730b9d9ebdd3ace6`. |
-| Gemini answer from a source | FAIL | Preview returned HTTP 500 `GEMINI_TIMEOUT` at `chat-generate` for a document with a known answer. Two earlier document-scoped production probes failed at `source-analysis` with `GEMINI_TIMEOUT` and `GEMINI_UNAVAILABLE`. The Hydrogen thinking mapping passed its regression test. |
-| Google Sign-In | BLOCKED | Preview and production returned HTTP 404 from `POST /api/account/google/start`. The server registers Google OAuth only with a configured `.run.app` staging origin and staging revision. A Vercel OAuth path and an authorized test identity are needed for a Vercel round trip. |
+| Gemini answer from a source | PARTIAL | The fix removed the synchronous analysis prerequisite for tutor chat. Hydrogen returned one correct source answer and one unavailable response. A protected Flash-Lite preview passed two live Chromium runs, including one successful fallback. The same model pair is scoped to the PR branch preview. Verify the branch deployment before promotion. |
+| Google Sign-In | BLOCKED | The Vercel implementation passed local OAuth regression tests. Preview has Firebase configured and still returns HTTP 404 from `POST /api/account/google/start` while the three OAuth values are missing. Configure the branch and verify a real Google round trip. |
 | GitHub review and CI | PARTIAL | [Draft PR #12](https://github.com/JTDevArt/omnilearn-gemini-cloud./pull/12) is open. GitHub `verify` and Vercel preview builds passed on `976185f`. Review and live integration gates remain open. |
 | Production | NOT TESTED | Record Vercel deployment ID, build logs, expected source revision, and route and integration smoke results. |
 
@@ -38,3 +38,11 @@ In Google Auth Platform, register the preview origin plus `/api/account/google/c
 Verify that `/api/account/status` responds with `googleSignIn: true`. Open the account page, choose Google, complete consent, verify the signed-in Firebase identity through `/api/account/me`, then sign out. A redirect to Google alone does not pass the gate.
 
 After approvals, configure the same three entries separately for the Production scope. Set the Production origin to `https://omnilearntech.vercel.app` and register its corresponding callback and Firebase domain. Cloud Run staging continues to require its existing revision.
+
+## Tutor latency and model configuration
+
+Tutor chat sends the relevant source excerpt in one generation request. It reuses a cached source blueprint when available. Dedicated source analysis and study-generation routes still generate the blueprint as before.
+
+On commit `2ff7c75`, the protected Hydrogen preview returned the known answer and page citation via HTTP in 3.65 seconds. A separate browser request returned `GEMINI_UNAVAILABLE` at `chat-generate`. The isolated Flash-Lite preview answered the browser's document question twice with the expected code and a page citation. It used `gemini-3.1-flash-lite` in 2.26 seconds and `gemini-3.5-flash-lite` in 3.59 seconds. Both browser runs recorded zero calls to `/api/source/analyze` during chat.
+
+The PR branch's Preview scope sets `GEMINI_MODEL=gemini-3.5-flash-lite` and `GEMINI_FALLBACK_MODEL=gemini-3.1-flash-lite`. Apply this pair to the Production scope only after the live gates pass and verify the merged deployment with a fresh source question.
