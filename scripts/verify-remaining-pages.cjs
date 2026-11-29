@@ -48,8 +48,10 @@ async function run(){
  for(const theme of ['dark','light'])for(const width of [1440,1280,1024,768,390,360]){
   await page.setViewportSize({width,height:1000});await page.evaluate(theme=>OmniTheme.setPreference(theme),theme);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-  assert.equal(await page.locator('.landing-product-preview img').evaluate(i=>i.complete&&i.naturalWidth>0),true);
-  assert.equal(await page.locator('.landing-preview-composer').getAttribute('href'),'/dashboard?view=home');
+  const teaser=page.locator('.landing-hero #productTeaser');
+  assert.equal(await teaser.locator('source').getAttribute('src'),'/assets/omnilearn-teaser.mp4');
+  assert.equal(await teaser.evaluate(video=>video.controls&&video.paused&&!video.autoplay&&!video.loop),true);
+  assert.equal(await teaser.evaluate(video=>Math.abs(video.clientWidth/video.clientHeight-16/9)<.025),true);
   report.checks.push({view:'landing',width,theme,overflow:false});
  }
  await page.locator('.landing-faq summary').nth(3).click();assert.match(await page.locator('.landing-faq details').nth(3).textContent(),/browser perangkat/);

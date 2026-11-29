@@ -43,10 +43,11 @@
           </div>
         </div>
         <figure class="landing-product-preview">
-            <a href="/dashboard?view=home" class="landing-preview-composer" aria-label="Buka beranda belajar OmniLearn">
-              <img src="/assets/home-preview-v153.webp" width="1056" height="660" fetchpriority="high" alt="Beranda OmniLearn dengan kolom pertanyaan, unggah materi, dan pilihan konteks jawaban">
-            </a>
-          <figcaption>Cuplikan ruang belajar dari versi sebelumnya.</figcaption>
+          <video id="productTeaser" playsinline controls preload="none" width="1280" height="720" poster="/assets/omnilearn-teaser-poster.webp" aria-label="Teaser OmniLearn" aria-describedby="teaserCaption">
+            <source src="/assets/omnilearn-teaser.mp4" type="video/mp4">Browser ini tidak mendukung video.
+          </video>
+          <figcaption id="teaserCaption">Teaser tanpa audio. Lihat cara bertanya ke tutor, meninjau materi per bab, dan berlatih dengan kuis serta flashcard.</figcaption>
+          <p id="teaserFallback" role="status" hidden>Teaser tidak dapat diputar. <a href="/assets/omnilearn-teaser.mp4">Unduh video</a>.</p>
         </figure>
       </div>
     </section>

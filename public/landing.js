@@ -1,6 +1,8 @@
 (() => {
-  const demo = document.querySelector('#productDemo');
-  const fallback = document.querySelector('#demoFallback');
+  const videos = [
+    ['#productTeaser', '#teaserFallback'],
+    ['#productDemo', '#demoFallback'],
+  ];
   const header = document.querySelector('.landing-header');
   const menu = document.querySelector('.landing-menu');
   const nav = document.querySelector('#landingLinks');
@@ -22,9 +24,23 @@
     }
   });
 
-  demo.addEventListener('error', () => { fallback.hidden = false; }, true);
+  function pauseVideos() {
+    for (const [selector] of videos) document.querySelector(selector).pause();
+  }
+
+  for (const [selector, fallbackSelector] of videos) {
+    const video = document.querySelector(selector);
+    const fallback = document.querySelector(fallbackSelector);
+    video.addEventListener('error', () => { fallback.hidden = false; }, true);
+    video.addEventListener('playing', () => {
+      fallback.hidden = true;
+      for (const [otherSelector] of videos) {
+        if (otherSelector !== selector) document.querySelector(otherSelector).pause();
+      }
+    });
+  }
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) demo.pause();
+    if (document.hidden) pauseVideos();
   });
-  window.addEventListener('pagehide', () => demo.pause());
+  window.addEventListener('pagehide', pauseVideos);
 })();
