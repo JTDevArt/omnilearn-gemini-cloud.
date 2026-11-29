@@ -129,9 +129,8 @@
 .landing-hero-actions, .landing-feature-links { display: flex; flex-wrap: wrap; gap: var(--space-12); }
 .landing-product-preview { margin: 0; padding: var(--space-10); background: var(--workspace-blue-soft); border-radius: var(--radius-14); }
 .landing-product-preview figcaption { padding: var(--space-8) var(--space-4) 0; color: var(--text-muted); font-size: .8125rem; }
-.landing-preview-composer { display: block; border-radius: var(--radius-8); overflow: hidden; }
-.landing-preview-composer img { display: block; width: 100%; height: auto; transition: transform var(--motion-emphasis) var(--ease-ui); }
-.landing-preview-composer:hover img { transform: scale(1.025); }
+.landing-product-preview video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: var(--radius-8); background: var(--surface); }
+.landing-product-preview [role="status"] { padding-inline: var(--space-4); margin-block-start: var(--space-8); }
 .landing-route { display: grid; gap: var(--space-8); padding-inline-start: var(--space-24); }
 .landing-route a {
   display: inline-flex;
