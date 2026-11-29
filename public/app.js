@@ -400,9 +400,18 @@ function setBusy(value) {
   dropzone.classList.toggle('disabled', Boolean(value || uploadInFlight));
   dropzone.setAttribute('aria-disabled', (value || uploadInFlight) ? 'true' : 'false');
   document.querySelectorAll('.tab').forEach(button => { button.disabled = value || uploadInFlight; });
+  refreshChatControls();
+}
+
+function refreshChatControls() {
+  const blocked = busy || uploadInFlight;
+  const source = window.OmniProduct?.getCurrentSource?.();
+  const homeForm = $('homeQuestion')?.form;
   document.querySelectorAll('[data-chat-scope]').forEach(button => {
-    button.disabled = value || uploadInFlight || (button.dataset.chatScope === 'document' && !window.OmniProduct?.getCurrentSource?.());
+    const hasSource = button.form === homeForm ? Boolean(source?.text?.trim()) : Boolean(source);
+    button.disabled = blocked || (button.dataset.chatScope === 'document' && !hasSource);
   });
+  if (homeForm) homeForm.querySelector('[type="submit"]').disabled = blocked || homeForm.hasAttribute('data-submitting');
 }
 
 function setUploadProgress(labelText) {

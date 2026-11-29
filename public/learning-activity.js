@@ -9,7 +9,7 @@ export function activityDay(time = Date.now()) {
 export function recordActivity(state, event, now = Date.now()) {
   const next = { events: [], ...state };
   const id = String(event?.id || '').slice(0, 250);
-  if (!id || !['lesson', 'quiz', 'review', 'note'].includes(event.type) || next.events.some((item) => item.id === id))
+  if (!id || !['lesson', 'quiz', 'review', 'note', 'focus'].includes(event.type) || next.events.some((item) => item.id === id))
     return next;
   const points =
     { lesson: 15, quiz: event.correct ? 10 : 2, review: 3, note: 2 }[
@@ -23,6 +23,8 @@ export function recordActivity(state, event, now = Date.now()) {
       correct: event.correct,
       topic: String(event.topic || '').slice(0, 180),
       points,
+      ...(event.type === 'focus' && Number.isInteger(event.minutes) && event.minutes > 0 && event.minutes <= 120
+        ? { minutes: event.minutes } : {}),
       at: now,
       day: activityDay(now)
     }

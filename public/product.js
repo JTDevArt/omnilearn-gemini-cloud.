@@ -254,12 +254,20 @@
   )
     .map(
       ([id, [, label]]) =>
-        `<a href="/dashboard?view=${id}" data-view="${id}" title="${label}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${navigationIcons[id]}"/></svg>${label}</a>`
+        `<a href="/dashboard?view=${id}" data-view="${id}" data-tooltip="${label}" aria-label="${label}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${navigationIcons[id]}"/></svg>${label}</a>`
     )
     .join(
       ''
     )}</nav><div class="sidebar-bottom"><a href="/dashboard?view=pinned" data-view="pinned">Disematkan</a><a href="/dashboard?view=help" data-view="help">Bantuan</a><a href="/dashboard?view=account" data-view="account">Akun</a><label>Tema <select data-theme-select aria-label="Tema"><option value="system">Ikuti perangkat</option><option value="light">Terang</option><option value="dark">Gelap</option></select></label><button id="shellTheme" hidden>◐ Tema</button><button id="shellLogout">Keluar</button><p>Pustaka pribadi · v1.0.0 dalam pengembangan</p></div>`);
   document.body.prepend(sidebar);
+  const main = document.querySelector('main');
+  main.id = 'appMain';
+  main.tabIndex = -1;
+  const skipLink = document.createElement('a');
+  skipLink.className = 'workspace-skip-link';
+  skipLink.href = '#appMain';
+  skipLink.textContent = 'Lewati ke konten utama';
+  sidebar.before(skipLink);
   const closeSidebar = document.createElement('button');
   closeSidebar.className = 'menu-product secondary';
   closeSidebar.textContent = 'Tutup menu ×';
@@ -271,8 +279,8 @@
   const top = document.createElement('header');
   top.className = 'product-top';
   top.innerHTML =
-    '<button class="secondary" id="productMenu" aria-label="Buka atau tutup sidebar" aria-expanded="true">☰</button><button class="secondary home-mode-switch" id="homeModeSwitch" type="button" aria-label="Buka beranda AI" title="Beralih antara beranda AI dan dashboard">⇄</button><span>Ruang belajar saya</span><input type="search" id="sourceSearch" aria-label="Cari sumber belajar" placeholder="Cari sumber belajarmu…"><button class="secondary" id="productTheme" aria-label="Ganti tema">◐</button>';
-  document.body.insertBefore(top, document.querySelector('main'));
+    '<button class="secondary" id="productMenu" type="button" aria-label="Menu navigasi" aria-expanded="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><span class="workspace-view-label"></span><button class="secondary home-mode-switch" id="homeModeSwitch" type="button"></button><input type="search" id="sourceSearch" aria-label="Cari sumber belajar" placeholder="Cari sumber belajarmu…"><button class="secondary" id="productTheme" type="button" aria-label="Ganti tema"><span data-theme-icon aria-hidden="true">◐</span></button>';
+  document.body.insertBefore(top, main);
   const profileLink=document.createElement('a');profileLink.className='master-profile';profileLink.href='/dashboard?view=profile';profileLink.dataset.view='profile';profileLink.textContent=profile.name || 'Profil';top.append(profileLink);
   sidebar.querySelector('#shellTheme').onclick = () => window.OmniTheme?.cycle();
   const privacyLink = document.createElement('a');
@@ -280,7 +288,8 @@
   privacyLink.dataset.view = 'privacy';
   privacyLink.textContent = 'Privasi & data';
   sidebar.querySelector('[data-view=account]').after(privacyLink);
-  top.querySelector('#homeModeSwitch').onclick = () => navigate(current === 'home' ? 'dashboard' : 'home');
+  const homeModeSwitch = top.querySelector('#homeModeSwitch');
+  homeModeSwitch.onclick = () => navigate(current === 'home' ? 'dashboard' : 'home');
   sidebar.querySelector('#shellLogout').onclick = async () => {
     try {
       await persistAsync();
@@ -295,13 +304,18 @@
   materialNav.insertAdjacentHTML('beforeend','<details class=more-tools><summary>Alat lainnya</summary><div>'+['summary','research','translate','plan','recovery'].map(id=>`<a href="/dashboard?view=${id}" data-view="${id}">${({summary:'Ringkasan',research:'Riset',translate:'Terjemahan',plan:'Rencana belajar',recovery:'Permintaan tersimpan'})[id]}</a>`).join('')+'</div></details>');
   const mobile = matchMedia('(max-width:700px)');
   sidebar.id='primarySidebar';
+  sidebar.querySelector('.wordmark').setAttribute('aria-label', 'OmniLearn');
   const menu=top.querySelector('#productMenu');menu.setAttribute('aria-controls',sidebar.id);
+  const sidebarPreference = 'omnilearn-sidebar-compact';
+  try { document.body.classList.toggle('dashboard-collapsed', localStorage.getItem(sidebarPreference) === 'true'); } catch {}
   const backdrop=document.createElement('button');backdrop.className='navigation-backdrop';backdrop.setAttribute('aria-label','Tutup navigasi');backdrop.hidden=true;document.body.append(backdrop);
   function syncDrawer() {
     const open=mobile.matches && document.body.classList.contains('dashboard-drawer');
-    const visible=mobile.matches?open:!document.body.classList.contains('dashboard-collapsed');
-    sidebar.inert=!visible;sidebar.setAttribute('aria-hidden',String(!visible));menu.setAttribute('aria-expanded',String(visible));backdrop.hidden=!open;
-    document.querySelector('main').inert=open;top.inert=open;
+    const expanded=mobile.matches?open:!document.body.classList.contains('dashboard-collapsed');
+    const hidden=mobile.matches && !open;
+    sidebar.inert=hidden;sidebar.setAttribute('aria-hidden',String(hidden));menu.setAttribute('aria-expanded',String(expanded));backdrop.hidden=!open;
+    menu.title=mobile.matches?(open?'Tutup navigasi':'Buka navigasi'):(expanded?'Ringkas sidebar':'Lebarkan sidebar');
+    main.inert=open;top.inert=open;skipLink.inert=open;
     sidebar.setAttribute('role',open?'dialog':'complementary');sidebar.setAttribute('aria-label','Navigasi OmniLearn');
     if(open)sidebar.setAttribute('aria-modal','true');else sidebar.removeAttribute('aria-modal');
   }
@@ -524,7 +538,12 @@
     getSource: id => sources.find(source => source.id === id),
     openTranscript: () => navigate('transcript'),
     selectSource,
-    updateDashboard(mutator) { mutator({sources, profile}); return persistAsync(); },
+    updateDashboard(mutator) {
+      const state = { sources, profile, activity };
+      mutator(state);
+      activity = state.activity;
+      return persistAsync();
+    },
     async renameLesson(id, title) {
       const source=sources.find(item=>item.id===id);
       const {saveLessonTitle}=await import('/lesson-label.js');
@@ -535,7 +554,11 @@
     persistAsync,
     storageStatus: () => ({pendingWrites, unsavedChanges}),
     openRecorder(button) { return recordAudio(button); },
-    mountDashboardChat(host) { host.append(chatMessages, chatFeedback, $('chatRequestActions')); },
+    mountDashboardChat(host) {
+      host.append(chatMessages, chatFeedback, $('chatRequestActions'));
+      refreshChatControls();
+    },
+    refreshChatControls,
     getChatScope() { return chatScope === 'document' && sources.some(s => s.id === materialId) ? 'document' : 'general'; },
     setChatScope(scope) {
       if (!['general','document'].includes(scope) || busy || uploadInFlight) return false;
@@ -590,6 +613,7 @@
       saveSessionState(); persist();
     },
     async submitDashboardChat(message) {
+      if (busy || uploadInFlight) return { ok: false };
       if (isConceptMapCommand(message)) navigate('chat');
       chatInput.value = message;
       const answered = await sendChat();
@@ -1497,10 +1521,9 @@
     document.body.dataset.appView = view;
     if (!tools.has(view)) delete document.body.dataset.studyTool;
     document.body.classList.toggle('ai-home-view', view === 'home');
-    const modeLabel = top.querySelector(':scope > span');
-    if (modeLabel) modeLabel.textContent = view === 'home' ? 'Beranda AI' : 'Ruang belajar saya';
-    top.querySelector('#homeModeSwitch').setAttribute('aria-label',view === 'home' ? 'Buka Dashboard' : 'Buka Beranda AI');
-    top.querySelector('#homeModeSwitch').setAttribute('aria-pressed',String(view === 'home'));
+    top.querySelector('.workspace-view-label').textContent = views[view]?.[1] || 'Ruang belajar';
+    homeModeSwitch.textContent = view === 'home' ? 'Dashboard' : 'Beranda';
+    homeModeSwitch.setAttribute('aria-label', view === 'home' ? 'Buka Dashboard' : 'Buka Beranda AI');
     if (push)
       history.pushState({}, '', `/dashboard?view=${encodeURIComponent(view)}`);
     document.querySelectorAll('[data-view]').forEach((a) => {
@@ -2040,7 +2063,11 @@
       $('themeToggle').click();
     if (button.id === 'productMenu') {
       if(mobile.matches)setDrawer(!document.body.classList.contains('dashboard-drawer'));
-      else {document.body.classList.toggle('dashboard-collapsed');syncDrawer();}
+      else {
+        const compact = document.body.classList.toggle('dashboard-collapsed');
+        try { localStorage.setItem(sidebarPreference, String(compact)); } catch {}
+        syncDrawer();
+      }
     }
     if (button.hasAttribute('data-fill-note')) {
       panel.querySelector('#noteEditor').value = lastOutput;
