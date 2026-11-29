@@ -22,3 +22,19 @@ The private preview requires a Vercel identity with project access. [Open previe
 ## Rollback
 
 Record the current ready production deployment before promotion. If a release regression affects access or core study flows, restore that deployment with Vercel Instant Rollback, or revert the redesign merge through a GitHub pull request and let the linked project deploy the revert. Verify the domain, health endpoint, Dashboard and provider routes afterward. Keep learner storage in place. The focus timer remains in the existing local profile and completed sessions use the existing activity history.
+
+## Vercel Google Sign-In configuration
+
+On the Vercel project `omnilearn-gemini-cloud-i7i9`, use the Preview scope for branch `feat/omnilearn-home-dashboard-redesign`. Add the following entries in Environment Variables and redeploy the branch.
+
+| Name | Preview value |
+| --- | --- |
+| `GOOGLE_OAUTH_ORIGIN` | `https://omnilearn-gemini-cloud-i7i9-git-8aac02-trail-leaves-some-blaze.vercel.app` |
+| `GOOGLE_OAUTH_CLIENT_ID` | Client ID of the Google Auth Platform web application used with the Firebase project |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | Client secret of the same web application, stored directly in Vercel |
+
+In Google Auth Platform, register the preview origin plus `/api/account/google/callback` as an authorized redirect URI. Enable the Google provider in Firebase Authentication and add the preview hostname under Authorized domains. If the Google consent screen is in Testing, add the Google account used for the browser test as a test user. Use the branch URL for the entire test so Vercel protection and the OAuth cookie use the same host.
+
+Verify that `/api/account/status` responds with `googleSignIn: true`. Open the account page, choose Google, complete consent, verify the signed-in Firebase identity through `/api/account/me`, then sign out. A redirect to Google alone does not pass the gate.
+
+After approvals, configure the same three entries separately for the Production scope. Set the Production origin to `https://omnilearntech.vercel.app` and register its corresponding callback and Firebase domain. Cloud Run staging continues to require its existing revision.

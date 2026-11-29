@@ -33,7 +33,7 @@ test('real routes and official SDK preserve safe failure classification and boun
     ['rate',429,'GEMINI_RATE_LIMIT','rate-limit',1],
     ['network',500,'GEMINI_NETWORK_ERROR','network',2],
     ['empty',422,'INVALID_AI_OUTPUT','invalid-response',2],
-    ['citation',422,'INVALID_AI_OUTPUT','invalid-response',3],
+    ['citation',422,'INVALID_AI_OUTPUT','invalid-response',2],
     ['malformed',422,'INVALID_AI_OUTPUT',null,4],
     ['success',200,null,null,2],
   ]) await t.test(mode,async()=>{
@@ -145,12 +145,30 @@ test('grounded chat proceeds when the provider adds an unsupported optional form
     assert.match(analysis.blueprint.limitations.join(' '), /Rumus.*diabaikan/);
     const chat = await post(f, '/api/chat', { ...source, message: 'Berapa diameter pada contoh?' });
     assert.equal(chat.status, 200);
-    assert.match((await chat.json()).answer, /14 cm.*\[Page 1\]/);
+    const answer = await chat.json();
+    assert.match(answer.answer, /14 cm.*\[Page 1\]/);
+    assert.equal(answer.sourceAnalysis.cacheHit, true);
     assert.equal(f.calls(), 2);
 
     const changed = await post(f, '/api/source/analyze', { ...source, material: '[Page 1]\nSumber tanpa kutipan pendukung.', sourceVersion: 2 });
     assert.equal(changed.status, 422);
     assert.equal((await changed.json()).code, 'INVALID_BLUEPRINT');
+  } finally { f.child.kill(); }
+});
+
+test('grounded tutor answers from the supplied excerpt without a separate analysis call', async () => {
+  const f = await fixture('direct-source-chat');
+  try {
+    const payload = { scope: 'document', material, message: 'Explain the radius in this source.' };
+    const rejected = await post(f, '/api/chat', { ...payload, sourcePartial: true });
+    assert.equal(rejected.status, 422);
+    assert.equal((await rejected.json()).code, 'PARTIAL_SOURCE');
+    const response = await post(f, '/api/chat', payload);
+    const answer = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(answer));
+    assert.match(answer.answer, /circle boundary.*\[Page 1\]/);
+    assert.equal(answer.sourceAnalysis, null);
+    assert.equal(f.calls(), 1);
   } finally { f.child.kill(); }
 });
 

@@ -414,13 +414,14 @@ const sourceIntelligence = new SourceIntelligence({
 });
 const analysisPruner = setInterval(() => sourceIntelligence.prune(), 60000);
 analysisPruner.unref();
-function analyzeSourceRequest(req, text) {
+function analyzeSourceRequest(req, text, { allowGenerate = true } = {}) {
   return sourceIntelligence.analyze({
     sessionId: sanitizeSessionId(req.body?.sessionId || req.headers['x-session-id']) || (req.analysisSessionId ||= crypto.randomUUID()),
     sourceId: asText(req.body?.materialId, 64) || (typeof text === 'string' ? sourceHash(text).slice(0, 32) : ''), text,
     version: Math.max(1, Math.min(1000000, Math.floor(Number(req.body?.sourceVersion)) || 1)),
     outputLanguage: req.body?.outputLanguage === 'en' || req.body?.outputLanguage === 'id' ? req.body.outputLanguage : 'auto',
     partial: req.body?.sourcePartial === true, acceptPartial: req.body?.acceptPartial === true,
+    allowGenerate,
     signal: req.aiSignal
   });
 }
@@ -1152,7 +1153,7 @@ app.post('/api/chat', aiLimiter, async (req, res, next) => {
       : '';
 
     const depthInfo = inferExplanationDepth(message, Boolean(relevantMaterial));
-    const analysis = rawMaterial ? await analyzeSourceRequest(req, rawMaterial) : null;
+    const analysis = rawMaterial ? await analyzeSourceRequest(req, rawMaterial, { allowGenerate: false }) : null;
     const outputLanguage = resolveOutputLanguage({ requestedLanguage: req.body?.outputLanguage, materialText: rawMaterial || message });
 
     let contextualMessage = relevantMaterial

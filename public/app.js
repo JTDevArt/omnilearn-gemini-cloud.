@@ -595,10 +595,8 @@ async function safeRequestJson(url, options = {}, { timeoutMs = 45000, stageCont
 }
 
 async function askAI(context, externalSignal, onProgress) {
-  if (context.scope === 'document' || context.material.trim()) {
-    onProgress('Memeriksa materi…');
-    await window.OmniProduct?.ensureAnalysis(externalSignal);
-  }
+  if (context.scope === 'document' && !context.material?.trim())
+    throw new Error('Tinjau teks sumber sebelum bertanya.');
   onProgress('Menyusun penjelasan…');
   const data = await safeRequestJson('/api/chat', {
     method: 'POST',

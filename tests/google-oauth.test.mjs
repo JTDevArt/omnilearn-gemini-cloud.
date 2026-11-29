@@ -13,7 +13,7 @@ const options = { origin, revision, clientId, clientSecret: 'fixture-secret' };
 const config = googleOAuthConfig(options);
 const callbackPath = '/api/account/google/callback';
 
-test('Google is disabled without credentials and fails closed outside configured staging', () => {
+test('Google is disabled without credentials and fails closed outside configured hosting', () => {
   assert.equal(googleOAuthConfig({ origin: '', clientId: '', clientSecret: '', revision: '' }), null);
   assert.equal(stagingRevision(revision), revision);
   assert.throws(() => stagingRevision('main'));
@@ -23,6 +23,21 @@ test('Google is disabled without credentials and fails closed outside configured
     { origin: 'https://omnilearnid.ai.studio' },
     { origin: origin + '/' },
   ]) assert.throws(() => googleOAuthConfig({ ...options, ...change }));
+});
+
+test('Vercel uses the configured HTTPS origin and limits previews to the selected branch or deployment', () => {
+  const previewHost = 'omnilearn-git-feature-team.vercel.app';
+  const vercel = { environment: 'preview', branchHost: previewHost, deploymentHost: 'omnilearn-build-team.vercel.app' };
+  const settings = { ...options, vercel, revision: '', origin: 'https://' + previewHost };
+  assert.equal(googleOAuthConfig(settings).callback, settings.origin + callbackPath);
+  assert.equal(googleOAuthConfig({ ...settings, origin: 'https://' + vercel.deploymentHost }).host, vercel.deploymentHost);
+  assert.equal(googleOAuthConfig({ ...settings, vercel: { ...vercel, branchHost: 'other-branch.vercel.app' } }), null);
+  for (const badOrigin of [settings.origin + '/', settings.origin + ':443', 'https://vercel.app', 'https://user@' + previewHost]) {
+    assert.throws(() => googleOAuthConfig({ ...settings, origin: badOrigin }));
+  }
+  assert.equal(googleOAuthConfig({
+    ...settings, vercel: { environment: 'production' }, origin: 'https://omnilearntech.vercel.app',
+  }).callback, 'https://omnilearntech.vercel.app' + callbackPath);
 });
 
 test('Google OAuth binds the callback, verifies Firebase identity and uses existing session lifecycle', async t => {
@@ -65,7 +80,7 @@ test('Google OAuth binds the callback, verifies Firebase identity and uses exist
   t.after(() => server.close());
   const base = 'http://127.0.0.1:' + server.address().port;
   const request = (path, params = {}) => fetch(base + path, {
-    ...params, redirect: 'manual', headers: { 'x-forwarded-proto': 'https', ...params.headers },
+    ...params, redirect: 'manual', headers: { 'x-forwarded-proto': 'https', 'x-forwarded-host': new URL(origin).host, ...params.headers },
   });
   const start = async () => {
     const response = await request('/api/account/google/start', { method: 'POST', headers: { origin } });
@@ -96,6 +111,10 @@ test('Google OAuth binds the callback, verifies Firebase identity and uses exist
   });
   assert.equal(crossOrigin.status, 403);
   assert.deepEqual(crossOrigin.headers.getSetCookie(), []);
+  const otherHost = { 'x-forwarded-host': 'other-preview.vercel.app' };
+  assert.equal((await (await request('/api/account/status', { headers: otherHost })).json()).googleSignIn, undefined);
+  assert.equal((await request('/api/account/google/start', { method: 'POST', headers: { origin, ...otherHost } })).status, 403);
+  assert.equal((await request(callbackPath, { headers: otherHost })).status, 403);
   const first = await start();
   assertOutcome(await callback({ ...first, state: 'unrelated' }), 'failed');
   assertOutcome(await callback(first, 'error=access_denied'), 'cancelled');
