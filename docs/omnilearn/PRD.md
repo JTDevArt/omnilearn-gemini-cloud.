@@ -44,6 +44,22 @@ Independent research and baseline tests can run in parallel. Serialize changes t
 
 For changed screens, verify 360/390/768/1024/1440 px, both themes, meaningful interactions, keyboard/focus, reduced motion and no new overflow. Use targeted tests on intermediate tasks; run the full regression suite at integration/release or when risk warrants it. Reuse passing evidence only when tested code/environment remains applicable. Do not claim acceptance from screenshots alone. Use current real data or explicit demo fixtures. Commit small verified changes, verify remote backup (or provide a portable verified bundle/ZIP if push is blocked), and record command/results, evidence, unresolved blockers and next stage. Stop at the requested boundary.
 
-## Skill routing (activate only when needed)
+## Dynamic skill routing
 
-01 design: `$impeccable` or `$ui-ux-pro-max`; implementation: `$ponytail`; visual tests: `$playwright-cli`. Landing/video: supplied motion skill or existing renderer, not a new stack. 02 features: `$ponytail`, `$systematic-debugging` or `$test-driven-development`. 03 QA: `$playwright-cli`, `$systematic-debugging`, `$verification-before-completion`. 04 security: `$systematic-debugging`, `$test-driven-development`, `$verification-before-completion`. Context: `$agentmemory` or `$headroom` only if actually available and useful; reporting `$caveman` optional. Use one primary agent; load at most one or two relevant skills at a time. Read local SKILL.md if registration is unavailable; do not install tools or pretend memory works.
+Choose 1–3 installed skills for each execution phase according to the account, current task and authorized stage. Count all required companions, including `$antislop` for each `$antislop-*` specialty. Use the [agent contract](../../AGENTS.md#dynamic-skill-routing) for reuse, local fallback and index selection. Reuse available instructions and read supporting resources only when needed. Never repeat installation or registration checks.
+
+| Account or stage | Task and preferred skills |
+| --- | --- |
+| 01 Design | Use `$replica-design` to interpret references, `$design-system` for tokens, `$impeccable` for hierarchy, `$ui-ux-pro-max` for interaction patterns and `$antislop-ui` for visual review. |
+| 01.1 Shell | `$impeccable` and `$design-system` for shared components and states. |
+| 01.2 Home and Dashboard | `$ui-ux-pro-max` and `$impeccable` for composition and interaction. |
+| 01.3 Remaining tabs | `$replica-design` and `$impeccable` for visual decisions. Use `$antislop` with `$antislop-layoutmobile` for responsive refinement. |
+| 01.4 Landing | `$design-taste-frontend` and `$frontend-design` for composition. Use `$antislop` with `$antislop-copywriting` for Indonesian copy. |
+| 01.5 Teaser | Choose a suitable installed motion skill for the authorized shot or edit. Reuse the existing renderer and keep rendering dependencies separate. |
+| 01.6 QA | `$playwright-cli` for browser checks, `$replica-test` for critical flows and `$verify-and-stop` for acceptance. |
+| 02 Feature engineering | `$brainstorming` for open requirements, `$replica-architect` for interfaces and data flow, `$replica-build` for implementation, `$replica-backend` for server integration and `$antislop-code` for comment review. |
+| 03 QA | `$playwright-cli` for browser verification, `$replica-test` for behavior, `$replica-diff` for baseline comparisons, `$antislop-human` for accessibility and `$verify-and-stop` for proof. |
+| 04 Security | `$replica-backend` for defensive controls, `$codebasememorymcp` for callers or `$graphify` for relationships, then `$verify-and-stop` for authorized checks. |
+| Shared | `$agentmemory` for handoffs, `$ponytail` for focused implementation, `$antislop` for craft checks, `$playwright-cli` for UI verification and `$caveman` for final reports. |
+
+Use an existing relevant graph before indexing. Avoid rebuilding both indexes. Preserve active skills and key decisions by phase in the Git checkpoint. Report native cache hits only with measured evidence. Stage preferences guide selection and do not attest to previous activations.

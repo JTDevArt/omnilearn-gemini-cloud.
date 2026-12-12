@@ -6,9 +6,16 @@ Merge this short contract into any existing AGENTS.md; never replace unrelated i
 
 1. Check branch, HEAD, `git status --short`, and the state file's last product commit. If needed fetch the authorized remote branch; inspect only relevant commit/diff paths and caller references. Never reset dirty work. If state is older than HEAD, reconcile changes before coding. Read another account's checkpoint from its remote branch only if a dependency requires it.
 2. Use the state file's `Next` and the corresponding PRD stage. Execute exactly one authorized stage. No repeated full repo audit, re-reading unchanged files, broad skill loading, or lengthy planning. Read changed files and relevant call sites before editing; re-read after changes when correctness requires. Keep logs and tool output targeted, while retaining failure diagnostics. No quota circumvention.
-3. Keep stable instructions stable and append small task requests in the same session when practical. Native prompt caching is runtime-dependent; do not claim guaranteed cache hits. If a supported project-scoped memory service exists, retrieve relevant decisions and save non-obvious new decisions; Git remains the durable fallback. Never store secrets or raw personal data.
+3. Keep stable instructions stable and append small task requests in the same session when practical. Report native cache hits only when runtime measurements confirm them. If a supported project-scoped memory service exists, retrieve relevant decisions and save non-obvious new decisions; always preserve project memory in Git. Never store secrets or raw personal data.
 4. Verify affected behavior using the PRD acceptance criteria. Update only your STATE file with changed paths, product commit, test commands/results, blockers, evidence and next stage. Keep it concise (roughly 60 lines). Mark evidence as reported versus observed. Commit and push your own branch normally; if push is blocked, create a verified portable backup and report its path. Never merge/deploy without permission. Record the implementation commit, not the self-referential state-only commit. Do not mark blocked work done.
 5. Report in <=100 words: DONE / TESTED / BLOCKERS / COMMIT / NEXT. Stop. A stage-specific request overrides the next-stage suggestion but never safety or scope rules.
+
+## Dynamic skill routing
+
+- At each phase, match the account, authorized stage and actual task to the [PRD routing table](docs/omnilearn/PRD.md#dynamic-skill-routing). Use one primary agent. Select 1–3 relevant installed skills per phase, counting required companions. Split distinct activities into phases when needed. A catalog entry grants no authority to expand scope.
+- Reuse applicable skill instructions already in context. Read only missing instructions and necessary supporting resources. If registration is unavailable, read the installed local `SKILL.md` directly. Never repeat registration or installation investigations. If a skill is missing, record the limitation and use a supported equivalent where possible.
+- Prefer a current Graphify or Codebase Memory index for related questions. Query the smallest relevant scope and confirm findings in source. Use targeted search for simple lookups. Refresh only the necessary index if stale. Avoid duplicate builds and keep generated indexes out of commits.
+- Record the skills actually activated by phase, important decisions and evidence in the account checkpoint. Commit it to Git alongside the project's history. Use `$caveman` for concise final reports.
 
 ## Cross-account state
 
