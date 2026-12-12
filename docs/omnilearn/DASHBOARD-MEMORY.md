@@ -26,3 +26,7 @@ Baseline main: 93ff45e40b8487cc1919e540e50b79624ae9eb22.
 - Three design studies: A Editorial Folio, B Kinetic Knowledge Atlas, C Learning Studio. Proposed B for public cinematic narrative, A reading restraint, C practical app UX. Owner selection pending. Preserve accepted LP-03 film, no LP-05 before LP-04 verified.
 - Local HTML lab (blob ffaa5c8ffe8db4969d9ce006e16664484fb07668) is isolated under docs; 108 layout/visibility checks and 5 focused interaction groups passed in Chromium. Sample only, not production QA; no actual film rendered. Full visual capture ZIP supplied separately.
 - Read flagship/PRD-FLAGSHIP-UX-ADDENDUM.md first after approval; consult IDs in reference/motion/prompt files only as needed. Keep DV4-00 audit and later per-component gates; no code integration, merge, release or unapproved dependencies.
+
+## Owner visual calibration
+- Owner explicitly identified Lusion as the main cinematic/flagship quality benchmark and liked kinetic/cinematic references generally. See [six recording observations](flagship/OWNER-REFERENCE-REVIEW.md). Proposed combination: Lusion craft, Apple framing, Linear precision, Brilliant educational clarity, Leonardo expressive type, Rebellion scene contrast. This is taste feedback, not final design or implementation approval.
+- No more reference collection required before authorized exploration. Do not copy assets/code or introduce blocking loaders. Preserve prior release and stage gates. Raw recordings remain outside Git.
