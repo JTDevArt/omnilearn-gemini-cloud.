@@ -71,7 +71,13 @@ test('retain repeated lines and warn at the existing extraction limit',async()=>
   assert.match(data.partialReadNotice,/50000/);
 });
 test('reject empty, corrupt, spoofed and oversized files before generation', async () => {
+  const invalid = await post('/api/upload?sync=1',{fileBase64:'invalid!',filename:'notes.txt'});
+  assert.equal((await invalid.json()).code,'INVALID_BASE64');
+  const form = new FormData();
+  for (const name of ['one.txt','two.txt']) form.append('file',new Blob(['sample']),name);
+  assert.equal((await fetch(base+'/api/upload',{method:'POST',body:form})).status,400);
   for(const [name,bytes,status,code] of [
+    ['binary.txt',Buffer.from([0,255]),415,'INVALID_TEXT'],
     ['empty.txt','',400,'EMPTY_FILE'], ['broken.pdf','bad',422,'CORRUPTED_PDF'],
     ['fake.png','bad',415,'INVALID_IMAGE'], ['huge.txt',Buffer.alloc(15*1024*1024+1),413,'FILE_TOO_LARGE'],
   ]) {

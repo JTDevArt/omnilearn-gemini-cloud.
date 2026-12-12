@@ -75,7 +75,8 @@ const MAX_INLINE_OCR_BYTES = 15 * 1024 * 1024;
 const OCR_PAGE_BATCH_SIZE = 4;
 const fileQueue=new BoundedWorkQueue();let admittedUploads=0;
 
-app.set('trust proxy', 1);
+const trustedProxy = runningOnVercel || process.env.TRUST_PROXY_HOPS === '1';
+app.set('trust proxy', trustedProxy ? 1 : false);
 app.disable('x-powered-by');
 app.use((_req,res,next)=>{res.locals.cspNonce=crypto.randomBytes(18).toString('base64');next();});
 
@@ -112,11 +113,11 @@ app.use('/api', (req, res, next) => {
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
     let invalidOrigin = false;
     if (req.get('origin')) {
-      // Compare hosts, not protocol: TLS-terminating proxies may report http upstream. Accept the proxy's forwarded host too.
       try {
-        const originHost = new URL(req.get('origin')).host.toLowerCase();
-        const hosts = [req.get('host'), String(req.get('x-forwarded-host') || '').split(',')[0]].map(h => h.trim().toLowerCase());
-        invalidOrigin = !hosts.includes(originHost);
+        const origin = new URL(req.get('origin'));
+        const forwarded = trustedProxy && req.get('x-forwarded-host')?.split(',')[0].trim();
+        const host = forwarded || req.get('host');
+        invalidOrigin = origin.host !== host.toLowerCase() || origin.protocol !== req.protocol + ':';
       } catch { invalidOrigin = true; }
     }
     if (req.get('sec-fetch-site') === 'cross-site' || invalidOrigin) {
@@ -125,7 +126,16 @@ app.use('/api', (req, res, next) => {
   }
   next();
 });
-app.use('/api/upload',(req,res,next)=>{if(req.method!=='POST')return next();if(fileQueue.size+admittedUploads>=5)return res.status(429).json({error:'Pemrosesan file sedang penuh. Coba lagi setelah unggahan lain selesai.',code:'FILE_QUEUE_FULL',requestId:req.requestId});admittedUploads++;let released=false;const release=()=>{if(!released){released=true;admittedUploads--;}};res.once('finish',release);res.once('close',release);next();});
+app.post('/api/upload',(req,res,next)=>{
+  if(fileQueue.size+admittedUploads>=5)
+    return res.set('Retry-After','5').status(429).json({error:'Pemrosesan file sedang penuh. Coba lagi setelah unggahan lain selesai.',code:'FILE_QUEUE_FULL',requestId:req.requestId});
+  admittedUploads++;
+  let released=false;
+  const release=()=>{if(!released){released=true;admittedUploads--;}};
+  res.once('finish',release);
+  res.once('close',release);
+  next();
+});
 const uploadJson=express.json({limit:'22mb'});
 const apiJson=express.json({limit:'1mb'});
 const cloudJson=express.json({limit:'12mb'});
@@ -193,7 +203,7 @@ app.use(createAiDailyLimiter());
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_FILE_SIZE, files: 1 }
+  limits: { fileSize: MAX_FILE_SIZE, files: 1, fields: 8, parts: 10, fieldSize: 4096 }
 });
 
 const ALLOWED_EXTENSIONS = new Set(['.pdf', '.docx', '.pptx', '.xlsx', '.txt', '.vtt', '.srt', ...Object.keys(MEDIA_TYPES), ...Object.keys(IMAGE_TYPES)]);
@@ -1645,7 +1655,12 @@ app.post('/api/upload', uploadLimiter, handleMultipartUpload, async (req, res, n
     } else if (req.body && typeof req.body.fileBase64 === 'string') {
       originalName = path.basename(String(req.body.filename || 'dokumen'));
       mimeType = String(req.body.mimeType || '').toLowerCase().split(';')[0].trim();
-      fileBuffer = Buffer.from(req.body.fileBase64, 'base64');
+      const encoded = req.body.fileBase64;
+      if (encoded.length > Math.ceil(MAX_FILE_SIZE/3)*4)
+        throw createApiError(maxFileSizeMessage,{status:413,code:'FILE_TOO_LARGE',stage:'upload-validate'});
+      fileBuffer = Buffer.from(encoded, 'base64');
+      if (fileBuffer.toString('base64') !== encoded)
+        throw createApiError('Data file tidak valid.',{status:400,code:'INVALID_BASE64',stage:'upload-validate'});
       req.body.fileBase64 = null;
     } else {
       throw createApiError('Pilih file dokumen terlebih dahulu.', {
@@ -1680,7 +1695,7 @@ app.post('/api/upload', uploadLimiter, handleMultipartUpload, async (req, res, n
       });
     }
 
-    if (mimeType && !ALLOWED_MIME_TYPES.has(mimeType) && !mimeType.startsWith('text/') && !mimeType.includes('pdf') && !mimeType.includes('word') && !mimeType.includes('presentation')) {
+    if (mimeType && !ALLOWED_MIME_TYPES.has(mimeType)) {
       throw createApiError(`Tipe MIME "${mimeType}" tidak didukung. Gunakan dokumen PDF, DOCX, PPTX, TXT, MP3, WAV, MP4, atau MOV.`, {
         status: 415,
         code: 'UNSUPPORTED_FORMAT',
@@ -1688,6 +1703,14 @@ app.post('/api/upload', uploadLimiter, handleMultipartUpload, async (req, res, n
       });
     }
 
+    if (['.txt','.vtt','.srt'].includes(extension)) {
+      try {
+        if (fileBuffer.includes(0)) throw new Error();
+        new TextDecoder('utf-8',{fatal:true}).decode(fileBuffer);
+      } catch {
+        throw createApiError('Gunakan teks UTF-8 yang valid.',{status:415,code:'INVALID_TEXT',stage:'upload-validate'});
+      }
+    }
     // Immediate synchronous validation of PDF header & page structure before creating job
     if (extension === '.pdf') {
       validatePdfSignature(fileBuffer);
@@ -1890,8 +1913,8 @@ app.use((error, req, res, _next) => {
   // Never emit 502/503/504 because container Nginx intercepts them with warmup.html
   const status = (rawStatus === 502 || rawStatus === 503 || rawStatus === 504) ? 500 : rawStatus;
   const code = error?.code || (status === 429 ? 'RATE_LIMIT_EXCEEDED' : 'SERVER_ERROR');
-  if (status === 429 && Number.isFinite(error.retryAt))
-    res.set('Retry-After',String(Math.max(1,Math.ceil((error.retryAt-Date.now())/1000))));
+  if (status === 429)
+    res.set('Retry-After',Number.isFinite(error.retryAt) ? String(Math.max(1,Math.ceil((error.retryAt-Date.now())/1000))) : '5');
   const stage = error?.stage || 'server';
   const message = error?.code && error?.stage ? error.message : status===413?'Ukuran permintaan melampaui batas.':status===400?'Permintaan tidak valid.':'Server mengalami kesalahan saat memproses permintaan.';
 

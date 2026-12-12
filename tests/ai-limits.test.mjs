@@ -16,6 +16,7 @@ test('daily admission covers every paid route and shares IP/session budgets', as
       const post = (path, sessionId='same') => fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId})});
       assert.equal((await post('/api/chat')).status,200);
       assert.equal((await post('/api/study',scope==='IP'?'rotated':'same')).status,200);
+      assert.equal((await post('/API/Study/')).status,429);
       for (const route of ['/api/chat','/api/study','/api/source/analyze','/api/exam/grade','/api/research/search','/api/research/synthesize','/api/speech']) {
         const response = await post(route);
         assert.equal(response.status,429,route);
