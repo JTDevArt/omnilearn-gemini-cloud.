@@ -1,3 +1,9 @@
+# Account 02 | 02.6 integration · 2026-12-12
+
+Local checks passed on integration/omnilearn-release-02-6 at ea561e5ee82bbaad8e043cd8dd62e40139172b1d. Release blocked. Started from main 82552c2. Product design 48392e8 is an ancestor. Published branches verified at b1221a2 (02), 4cce19a (03) and 2077052 (04). No unpublished work assumed.
+
+224 tests passed. Lint, production build, dependency audit, diff checks and local Chromium regressions passed. See HANDOFF-02-03.md, HANDOFF-03-RELEASE.md and HANDOFF-04-RELEASE.md for scope, fixture boundaries and rollback. Next gate is authenticated staging with live providers and verified gateway controls. Main, backup branch and rollback tag remain untouched pending clearance.
+
 # Account 02 | 02.5 provider reliability · 2026-12-12
 
 Resumed f56e3743c524d68ba6e5bcc5126b064ff108110a on feat/omnilearn-learning-engine. Implementation 0036a86941f5004ec36fe2b35c73eeefd4e75851. Live acceptance blocked.
