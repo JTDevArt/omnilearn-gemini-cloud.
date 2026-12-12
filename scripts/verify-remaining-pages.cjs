@@ -44,17 +44,30 @@ async function run(){
    const name='v104-'+view+'.png';await page.screenshot({path:path.join(output,name),animations:'disabled'});report.screenshots.push(name);
   }
  }
- await page.goto(base);await page.locator('.landing-hero').waitFor();
+ await page.goto(base);await page.getByRole('heading',{level:1,name:/Dari catatan/}).waitFor();
  for(const theme of ['dark','light'])for(const width of [1440,1280,1024,768,390,360]){
   await page.setViewportSize({width,height:1000});await page.evaluate(theme=>OmniTheme.setPreference(theme),theme);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-  assert.equal(await page.locator('.landing-product-preview img').evaluate(i=>i.complete&&i.naturalWidth>0),true);
-  assert.equal(await page.locator('.landing-preview-composer').getAttribute('href'),'/dashboard?view=home');
+  const preview=await page.locator('#capture img').evaluate(async image=>{
+   await image.decode();
+   return {loaded:image.naturalWidth>0,mobile:image.currentSrc.endsWith('-mobile.webp')};
+  });
+  assert.deepEqual(preview,{loaded:true,mobile:width<=820});
+  assert.equal(await page.getByRole('link',{name:'Buka aplikasi',exact:true}).getAttribute('href'),'/dashboard?view=home');
   report.checks.push({view:'landing',width,theme,overflow:false});
  }
- await page.locator('.landing-faq summary').nth(3).click();assert.match(await page.locator('.landing-faq details').nth(3).textContent(),/browser perangkat/);
- assert.equal(await page.locator('#productDemo').getAttribute('autoplay'),null);
- assert.equal(await page.locator('#productDemo').getAttribute('loop'),null);
+ await page.getByText('Di mana materi diproses dan disimpan?',{exact:true}).click();
+ assert.match(await page.locator('#faq details[open]').textContent(),/browser perangkat/);
+ // This context requests reduced motion. Even a visible looping film must wait for input.
+ const film=page.locator('video');
+ await film.scrollIntoViewIfNeeded();
+ await page.waitForFunction(()=>document.querySelector('.stage:not(.wait)'));
+ assert.deepEqual(await film.evaluate(v=>[v.autoplay,v.loop,v.muted,v.playsInline,v.paused,v.currentTime]),
+   [false,true,true,true,true,0]);
+ await page.getByRole('button',{name:'Putar',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('video').currentTime>0);
+ await page.getByRole('button',{name:'Jeda',exact:true}).click();
+ assert.equal(await film.evaluate(v=>v.paused),true);
  assert.equal(await page.evaluate(()=>document.getAnimations().filter(a=>a.playState==='running').length),0);
  if(process.env.QA_SKIP_SCREENSHOTS!=='1'){
   await page.evaluate(()=>OmniTheme.setPreference('dark'));
