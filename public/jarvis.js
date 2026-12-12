@@ -55,7 +55,7 @@
     };
     host.querySelector('form').onsubmit = async (event) => {
       event.preventDefault();
-      if (state.answers[index]) return;
+      if (state.answers[index] || event.target.querySelector('[type=submit]').disabled) return;
       let answer;
       if (question.type === 'truefalse') {
         const selected = host.querySelector('[name=v4answer]:checked');
@@ -74,22 +74,25 @@
         }));
       const submit = event.target.querySelector('[type=submit]');
       submit.disabled = true;
+      const key = getTabCacheKey('quiz');
       try {
         const result = await check(question, answer);
+        if (!submit.isConnected || key !== getTabCacheKey('quiz') || state.answers[index]) return;
         if (!result.valid)
           throw new Error(
             'Pilihan tidak valid. Periksa urutan atau pasangan yang berulang.'
           );
         state.answers[index] = result;
         window.OmniProduct?.record({
-          id: `quiz:${materialId}:${question.id}:${question.question}`,
+          id: quizEventId(question.question),
           type: 'quiz',
           correct: result.correct,
           topic: question.question
         });
         window.OmniProduct?.persist();
-      renderQuiz(host, data, state);
+        renderQuiz(host, data, state);
       } catch (error) {
+        if (!submit.isConnected) return;
         submit.disabled = false;
         host.querySelector('[data-check-status]').textContent = error.message;
       }
@@ -111,13 +114,19 @@
       const title = document.createElement('h2');
       title.textContent = api.lessonTitle(source);
       panel.append(title);
-      if (!source.text?.trim()) {
+      const partial = (source.meta?.partialRead || source.meta?.truncated) && !source.acceptPartial;
+      if (!source.text?.trim() || partial) {
         const review = document.createElement('button');
         review.className = 'primary';
         review.textContent = 'Tinjau hasil ekstraksi';
-        review.onclick = () => api.navigate('sources');
+        review.onclick = () => {
+          api.navigate('sources');
+          if (partial) window.OmniSourceTools.showAnalysis(source,api);
+        };
         const status = document.createElement('p');
-        status.textContent = 'Teks sumber belum tersedia untuk membuat bab.';
+        status.textContent = partial
+          ? (source.meta.partialReadNotice || 'Teks sebagian.') + ' Periksa hasil atau revisi teks sebelum membuat bab.'
+          : 'Teks sumber belum tersedia untuk membuat bab.';
         panel.append(status, review);
         return;
       }
@@ -130,13 +139,18 @@
       errorNotice.hidden = true;
       panel.append(button, errorNotice);
       button.onclick = async () => {
+        if (button.disabled || api.getCurrentSource() !== source) return;
         errorNotice.hidden = true;
         errorNotice.replaceChildren();
         button.disabled = true;
         button.textContent = 'Gemini sedang menyusun bab…';
         try {
           const request = api.sourceRequest();
+          const current = () => button.isConnected && api.getCurrentSource() === source &&
+            source.version === request.sourceVersion && !source.journey?.chapters?.length &&
+            (!request.sourcePartial || source.acceptPartial);
           await api.ensureAnalysis();
+          if (!current()) throw new Error('Sumber berubah. Buka ulang materi.');
           const result = await safeRequestJson(
             '/api/study',
             {
@@ -153,9 +167,12 @@
             },
             { timeoutMs: 65000, stageContext: 'journey' }
           );
-          if (!result.structuredData?.chapters?.length) throw new Error('Gemini belum menghasilkan bab yang valid.');
-          source.journey = result.structuredData;
-          await api.persistAsync();
+          const {validDocumentLesson} = await import('./lesson-editor.js');
+          if (!current()) throw new Error('Sumber berubah. Buka ulang materi.');
+          if (!validDocumentLesson(result.structuredData,source.text)) throw new Error('Gemini belum menghasilkan bab yang valid.');
+          const journey = result.structuredData;
+          journey.title = api.lessonTitle({journey,text:source.text});
+          await api.saveSourceFields(source,{journey});
           if (button.isConnected) renderJourney(panel, api);
         } catch (error) {
           button.disabled = false;
@@ -189,22 +206,24 @@
     panel.innerHTML = window.OmniHtml.sanitize(`
       <header class="journey-heading">
         <div class="panel-actions">
-          <h1>${safe(source.lessonTitle || source.journey.title)}</h1>
+          <h1>${safe(api.lessonTitle(source))}</h1>
           <a class="journey-source" href="/dashboard?view=sources" data-view="sources">Lihat sumber</a>
         </div>
-        <p class="journey-progress">${source.completedChapters.length}/${chapters.length} bab ditandai selesai</p>
-        <progress max="${chapters.length}" value="${source.completedChapters.length}" aria-label="Progres bab"></progress>
+        <div class="chapter-meter"><p class="journey-progress">${source.completedChapters.length}/${chapters.length} bab ditandai selesai</p>
+        <progress max="${chapters.length}" value="${source.completedChapters.length}" aria-label="Progres bab"></progress></div>
       </header>
       <div class="journey-workspace">
         <details class="journey-outline" ${matchMedia('(max-width: 900px)').matches ? '' : 'open'}>
           <summary>Bab ${chapterIndex + 1} dari ${chapters.length}</summary>
           <nav aria-label="Bab pembelajaran">
-            ${chapters.map((c, i) => `<button type="button" data-chapter="${safe(c.id)}" ${c.id === chapter.id ? 'class="active" aria-current="step"' : ''}>${source.completedChapters.includes(c.id) ? '✓' : i + 1} ${safe(c.title)}</button>`).join('')}
+            <h2>Daftar bab</h2>
+            ${chapters.map((c, i) => `<button type="button" data-chapter="${safe(c.id)}" ${c.id === chapter.id ? 'class="active" aria-current="step"' : ''}><span>${source.completedChapters.includes(c.id) ? '✓' : i + 1}</span> ${safe(c.title)}</button>`).join('')}
           </nav>
         </details>
         <article>
+          <div class="chapter-kicker">Bab ${chapterIndex + 1} dari ${chapters.length}</div>
           <h2 tabindex="-1">${safe(chapter.title)}</h2>
-          <p>${safe(chapter.objective)}</p>
+          ${chapter.objective ? `<p class="chapter-objective">${safe(chapter.objective)}</p>` : ''}
           <div class="md-rendered">${renderMarkdownToSafeHtml(chapter.explanation)}</div>
           ${chapter.example ? `<h3>Contoh</h3><div class="md-rendered">${renderMarkdownToSafeHtml(chapter.example)}</div>` : ''}
           ${chapter.formula ? `<div class="md-rendered">${renderMarkdownToSafeHtml(chapter.formula)}</div>` : ''}
@@ -212,10 +231,10 @@
           ${chapter.recap ? `<h3>Rangkuman bab</h3><div class="md-rendered">${renderMarkdownToSafeHtml(chapter.recap)}</div>` : ''}
           <div class="panel-actions"><button data-edit-chapter>Edit bab</button>${source.journeyOriginal ? '<button data-original-journey>Lihat versi AI asli</button>' : ''}</div>
           ${exercise}
-          <div class="panel-actions">
-            <button data-complete>✓ Tandai sudah dipelajari</button>
+          <div class="panel-actions chapter-actions">
+            <button data-complete aria-pressed="${source.completedChapters.includes(chapter.id)}">✓ Tandai sudah dipelajari</button>
             <button data-ask-chapter>Tanya tutor tentang bab ini</button>
-            <button data-next-chapter ${chapterIndex === chapters.length - 1 ? 'disabled' : ''}>Bab berikutnya →</button>
+            <button class="primary" data-next-chapter ${chapterIndex === chapters.length - 1 ? 'disabled' : ''}>Bab berikutnya →</button>
           </div>
           <p>Penanda selesai mencatat aktivitasmu; bukan penilaian otomatis atas penguasaan materi.</p>
         </article>
@@ -225,6 +244,21 @@
     tools.setAttribute('aria-label', 'Alat belajar');
     tools.innerHTML = '<h2>Alat belajar</h2><button data-open="summary">Ringkas dengan AI</button><button data-open="note-editor">Buat catatan</button><button data-open="cards">Buat flashcard</button><button data-open="quiz">Latihan soal</button><button data-open="chat">Tanya AI</button>';
     panel.querySelector('.journey-workspace').append(tools);
+    tools.addEventListener('click',event=>{
+      if (!event.target.closest('[data-open]')) return;
+      source.activeChapter = chapter.id;
+      source.studyScope = 'chapter';
+      api.persist();
+    },true);
+    window.OmniStudyShell.bindDisclosure(panel.querySelector('.journey-outline'));
+    const answerBox = panel.querySelector('.chapter-practice textarea');
+    if (answerBox) {
+      const jump = document.createElement('button');
+      jump.type = 'button';
+      jump.textContent = 'Ke latihan ↓';
+      jump.onclick = () => answerBox.focus();
+      panel.querySelector('.chapter-kicker').append(jump);
+    }
     const title = panel.querySelector('h1');
     if (source.meta?.origin?.startsWith('tutor-')) {
       const origin = document.createElement('p');
@@ -281,6 +315,7 @@
     });
     function showChapter(id) {
       source.activeChapter = id;
+      source.studyScope = 'chapter';
       api.persist();
       renderJourney(panel, api);
       panel.querySelector('.journey-workspace article h2').focus();
@@ -299,13 +334,21 @@
       });
       api.persist();
       renderJourney(panel, api);
+      panel.querySelector('[data-complete]').focus();
     };
-    panel.querySelector('[data-ask-chapter]').onclick = () => {
+    function askChapter(prefill) {
+      if (api.getCurrentSource() !== source || !api.setChatScope('document')) return;
       source.activeChapter = chapter.id;
+      source.studyScope = 'chapter';
       api.persist();
       api.navigate('chat');
-      chatInput.value = `Jelaskan lagi konsep dalam bab ${chapter.title}.`;
+      if (prefill) chatInput.value = `Jelaskan lagi konsep dalam bab ${chapter.title}.`;
       chatInput.focus();
+    }
+    panel.querySelector('[data-ask-chapter]').onclick = () => askChapter(true);
+    tools.querySelector('[data-open="chat"]').onclick = event => {
+      event.stopPropagation();
+      askChapter(false);
     };
     panel.querySelector('[data-next-chapter]').onclick = () => {
       const next = chapters[chapterIndex + 1];

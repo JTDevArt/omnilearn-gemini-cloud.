@@ -1,4 +1,5 @@
 import { reviewStats } from './review-scheduler.js';
+import { reviewDecks } from './study-context.js';
 
 const positive = value => Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
 
@@ -21,7 +22,7 @@ export function progressMetrics(sources = [], activity = {}, now = Date.now()) {
     previous = epoch;
   }
   let cardsDue = 0, cardsReviewed = 0;
-  for (const source of Array.isArray(sources) ? sources : []) {
+  for (const source of (Array.isArray(sources) ? sources : []).flatMap(reviewDecks)) {
     const cards = Array.isArray(source?.deck) ? source.deck : [];
     if (!cards.length) continue;
     const info = reviewStats(cards, source?.reviews && typeof source.reviews === 'object' ?

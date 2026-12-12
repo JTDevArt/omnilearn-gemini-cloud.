@@ -29,6 +29,8 @@ export async function pdfFixture(types = ['text']) {
         ])
       );
       commands = 'q 595 0 0 842 0 0 cm /Im0 Do Q';
+    } else if (type === 'sparse') {
+      commands = 'BT /F1 12 Tf 40 780 Td (Circle geometry) Tj ET';
     } else if (type === 'read-error') {
       commands =
         'BT /F1 12 Tf 40 780 Td (Simulated native reader error on this page.) Tj ET';

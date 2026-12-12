@@ -175,7 +175,7 @@ export async function renderAccount(host, api) {
     return;
   }
   try {
-    user = (await request('/api/account/me')).user;
+    user = config.sessionPresent === false ? null : (await request('/api/account/me')).user;
   } catch (error) {
     if (error.status !== 401) status.textContent = error.message;
     user = null;

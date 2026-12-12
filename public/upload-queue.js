@@ -36,26 +36,37 @@
       if(['completed','failed','cancelled'].includes(task.state) && window.OmniProduct?.getSource(task.sourceId)) {
         const source=window.OmniProduct.getSource(task.sourceId);
         const form=element('form'),label=element('label','Judul topik'),input=element('input'),save=element('button','Simpan judul'),feedback=element('p');
-        input.name='lessonTitle';input.maxLength=180;input.required=true;input.value=source.lessonTitle || '';
+        input.name='lessonTitle';input.maxLength=180;input.required=true;input.value=task.titleDraft ?? source.lessonTitle ?? '';
+        input.oninput=()=>{task.titleDraft=input.value;};
         input.placeholder='Tulis topik setelah memeriksa sumber';label.append(input);save.type='submit';feedback.setAttribute('role','status');
         if(source.text?.trim()) import('/lesson-label.js').then(({titleSuggestion})=>{
           const suggestion=titleSuggestion(source.text);
           if(!suggestion || !form.isConnected)return;
-          const use=element('button','Gunakan baris pertama teks');use.type='button';
-          use.onclick=()=>{input.value=suggestion;input.focus();};
-          const description=element('p','Baris pertama hasil ekstraksi: '+suggestion+' · periksa sebelum menyimpan.');
+          const use=element('button','Gunakan judul dari teks');use.type='button';
+          use.onclick=()=>{task.titleDraft=input.value=suggestion;input.focus();};
+          const description=element('p','Usulan dari isi sumber: '+suggestion+' · periksa sebelum menyimpan.');
           form.insertBefore(description,feedback);form.insertBefore(use,feedback);
         }).catch(()=>{});
         form.append(label,save,feedback);form.onsubmit=async event=>{
           event.preventDefault();save.disabled=true;
-          try {await OmniProduct.renameLesson(task.sourceId,input.value);feedback.textContent='Judul tersimpan.';}
+          try {await OmniProduct.renameLesson(task.sourceId,input.value);delete task.titleDraft;feedback.textContent='Judul tersimpan.';}
           catch(error){feedback.textContent='Judul belum tersimpan: '+error.message;}
           finally {save.disabled=false;}
         };row.append(form);
       }
-      if(task.state==='completed') {
+      if(['failed','cancelled','completed'].includes(task.state) && window.OmniProduct?.getSource(task.sourceId)) {
         const open=element('button','Tinjau sumber');open.type='button';
-        open.onclick=()=>{if(OmniProduct.selectSource(task.sourceId))OmniProduct.navigate('sources');};row.append(open);
+        open.onclick=()=>{
+          if(!OmniProduct.selectSource(task.sourceId))return toast('Tunggu proses saat ini selesai.');
+          OmniProduct.navigate('sources');
+          const controls=document.querySelector('.source-management');
+          if(controls && task.state!=='completed') {
+            controls.open=true;
+            controls.scrollIntoView({block:'nearest'});
+          }
+        };row.append(open);
+      }
+      if(task.state==='completed') {
         const source=window.OmniProduct?.getSource(task.sourceId);
         if(source?.meta.partialRead || source?.meta.truncated)row.append(element('p',source.meta.partialReadNotice || 'Teks sebagian. Periksa sumber sebelum analisis AI.'));
         const preview=element('details');preview.append(element('summary','Pratinjau teks'),element('pre',source?.text.slice(0,5000) || ''));row.append(preview);
@@ -105,7 +116,7 @@
     return !allowed.includes(ext) || !file.size || file.size>(window.OmniCapabilities?.maxFileBytes || 15*1024*1024)
       ? file.name+': format, ukuran, atau isi file tidak valid.' : '';
   }
-  async function enqueue(files) {
+  async function enqueue(files, onStaged) {
     const selected=Array.from(files || []), limit=window.OmniCapabilities?.maxFilesPerQueue || 5;
     if(selected.length+tasks.filter(t=>['queued','running','failed','cancelled'].includes(t.state)).length>limit) {toast('Maksimal lima file aktif. Tutup status lama sebelum menambah file.');return [];}
     if(busy || uploadInFlight) {toast('Tunggu proses saat ini sebelum menambah unggahan.');return [];}
@@ -122,8 +133,12 @@
       try {await OmniProduct.stageUpload(task.file,task.sourceId);}
       catch(error) {task.state='failed';task.message=error.message;}
     }
+    // Completed tasks release their file while pumping. Return the original selection to the composer.
+    const accepted = added.map(task => task.file);
+    const staged = added.filter(task => task.state === 'queued').map(task => task.file);
+    if (staged.length) onStaged?.(staged);
     draw();await pump();
-    return added.map(task => task.file);
+    return accepted;
   }
   document.addEventListener('paste',event=>{
     const files=Array.from(event.clipboardData?.files || []);

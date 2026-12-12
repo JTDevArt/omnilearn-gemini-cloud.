@@ -22,7 +22,12 @@
     document.querySelectorAll('[data-theme-select]').forEach(node => {
       node.value = preference;
     });
-    document.querySelectorAll('[data-cycle-theme], [data-theme], #productTheme, [data-theme-setting]').forEach(node => {
+    const toggle = document.getElementById('productTheme');
+    if (toggle) {
+      toggle.title = resolved === 'light' ? 'Gunakan tema gelap' : 'Gunakan tema terang';
+      toggle.setAttribute('aria-label', toggle.title);
+    }
+    document.querySelectorAll('[data-cycle-theme], [data-theme-setting]').forEach(node => {
       const next = choices[(choices.indexOf(preference) + 1) % choices.length];
       node.setAttribute('aria-label', `Tema: ${labels[preference]}. Ganti ke ${labels[next].toLowerCase()}`);
       node.setAttribute('title', `Tema: ${labels[preference]}`);
