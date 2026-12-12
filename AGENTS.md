@@ -1,6 +1,6 @@
 # OmniLearn agent working contract
 
-Merge this short contract into any existing AGENTS.md; never replace unrelated instructions. For an OmniLearn task, identify the account (01–04) and explicitly authorized stage. Read `docs/omnilearn/PRD.md` once per fresh context and the relevant `STATE-XX.md` at resume. In an ongoing context, reuse the already-read PRD if unchanged. Resolve conflicting or stale state using the actual Git revision; do not assume chat memory or a cache hit.
+Merge this short contract into any existing AGENTS.md; never replace unrelated instructions. For an OmniLearn task, identify the account (01–04) and explicitly authorized stage. Read `docs/omnilearn/PRD.md` once per fresh context, `docs/omnilearn/PRD-XX.md` for the assigned account (only the relevant stage and shared requirements), and `docs/omnilearn/STATE-XX.md` at resume. Read applicable portions of `docs/omnilearn/SKILL-ROUTING.md` for skill selection; reuse unchanged instructions. In an ongoing context, reuse the already-read PRD if unchanged. Resolve conflicting or stale state using the actual Git revision; do not assume chat memory or a cache hit.
 
 ## Resume protocol
 
@@ -12,7 +12,7 @@ Merge this short contract into any existing AGENTS.md; never replace unrelated i
 
 ## Dynamic skill routing
 
-- At each phase, match the account, authorized stage and actual task to the [PRD routing table](docs/omnilearn/PRD.md#dynamic-skill-routing). Use one primary agent. Select 1–3 relevant installed skills per phase, counting required companions. Split distinct activities into phases when needed. A catalog entry grants no authority to expand scope.
+- At each phase, match the account, authorized stage and actual task to the [master PRD routing table](docs/omnilearn/PRD.md#dynamic-skill-routing), the assigned account PRD, and the [full skill catalog](docs/omnilearn/SKILL-ROUTING.md). Use one primary agent. Select 1–3 relevant installed skills per phase, counting required companions. Split distinct activities into phases when needed. A catalog entry grants no authority to expand scope.
 - Reuse applicable skill instructions already in context. Read only missing instructions and necessary supporting resources. If registration is unavailable, read the installed local `SKILL.md` directly. Never repeat registration or installation investigations. If a skill is missing, record the limitation and use a supported equivalent where possible.
 - Prefer a current Graphify or Codebase Memory index for related questions. Query the smallest relevant scope and confirm findings in source. Use targeted search for simple lookups. Refresh only the necessary index if stale. Avoid duplicate builds and keep generated indexes out of commits.
 - Record the skills actually activated by phase, important decisions and evidence in the account checkpoint. Commit it to Git alongside the project's history. Use `$caveman` for concise final reports.
