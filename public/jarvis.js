@@ -55,7 +55,7 @@
     };
     host.querySelector('form').onsubmit = async (event) => {
       event.preventDefault();
-      if (state.answers[index]) return;
+      if (state.answers[index] || event.target.querySelector('[type=submit]').disabled) return;
       let answer;
       if (question.type === 'truefalse') {
         const selected = host.querySelector('[name=v4answer]:checked');
@@ -74,22 +74,25 @@
         }));
       const submit = event.target.querySelector('[type=submit]');
       submit.disabled = true;
+      const key = getTabCacheKey('quiz');
       try {
         const result = await check(question, answer);
+        if (!submit.isConnected || key !== getTabCacheKey('quiz') || state.answers[index]) return;
         if (!result.valid)
           throw new Error(
             'Pilihan tidak valid. Periksa urutan atau pasangan yang berulang.'
           );
         state.answers[index] = result;
         window.OmniProduct?.record({
-          id: `quiz:${materialId}:${question.id}:${question.question}`,
+          id: quizEventId(question.question),
           type: 'quiz',
           correct: result.correct,
           topic: question.question
         });
         window.OmniProduct?.persist();
-      renderQuiz(host, data, state);
+        renderQuiz(host, data, state);
       } catch (error) {
+        if (!submit.isConnected) return;
         submit.disabled = false;
         host.querySelector('[data-check-status]').textContent = error.message;
       }
@@ -241,6 +244,12 @@
     tools.setAttribute('aria-label', 'Alat belajar');
     tools.innerHTML = '<h2>Alat belajar</h2><button data-open="summary">Ringkas dengan AI</button><button data-open="note-editor">Buat catatan</button><button data-open="cards">Buat flashcard</button><button data-open="quiz">Latihan soal</button><button data-open="chat">Tanya AI</button>';
     panel.querySelector('.journey-workspace').append(tools);
+    tools.addEventListener('click',event=>{
+      if (!event.target.closest('[data-open]')) return;
+      source.activeChapter = chapter.id;
+      source.studyScope = 'chapter';
+      api.persist();
+    },true);
     window.OmniStudyShell.bindDisclosure(panel.querySelector('.journey-outline'));
     const answerBox = panel.querySelector('.chapter-practice textarea');
     if (answerBox) {
@@ -306,6 +315,7 @@
     });
     function showChapter(id) {
       source.activeChapter = id;
+      source.studyScope = 'chapter';
       api.persist();
       renderJourney(panel, api);
       panel.querySelector('.journey-workspace article h2').focus();
@@ -329,6 +339,7 @@
     function askChapter(prefill) {
       if (api.getCurrentSource() !== source || !api.setChatScope('document')) return;
       source.activeChapter = chapter.id;
+      source.studyScope = 'chapter';
       api.persist();
       api.navigate('chat');
       if (prefill) chatInput.value = `Jelaskan lagi konsep dalam bab ${chapter.title}.`;

@@ -48,6 +48,26 @@ before(async () => {
   });
 });
 after(() => child?.kill());
+test('chapter analysis and study share evidence only for the same identity, revision and content', async () => {
+  const body = {sessionId:'chapter-evidence',materialId:'geometry',sourceVersion:2,
+    studyScope:'chapter',chapterId:'first',chapterRevision:1,material:'Radius joins the centre to the boundary of a circle.'};
+  async function post(path,extra={}) {
+    const response = await fetch(base+'/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({...body,...extra})});
+    return response.json();
+  }
+  assert.equal((await post('source/analyze')).cacheHit,false);
+  const result=await post('study',{task:'summary',topic:'UNRELATED_TOPIC',subject:'UNRELATED_TOPIC'});
+  assert.match(result.result,/Fixture summary/);
+  assert.equal(result.sourceAnalysis.cacheHit,true);
+  assert.deepEqual([result.materialId,result.sourceVersion,result.chapterId,result.chapterRevision],['geometry',2,'first',1]);
+  for(const change of [{materialId:'another'},{sourceVersion:3},{chapterId:'second'},{chapterRevision:2},
+    {material:body.material+' Extra context.'},{studyScope:'document',chapterId:undefined,chapterRevision:undefined}]) {
+    assert.equal((await post('source/analyze',change)).cacheHit,false,JSON.stringify(change));
+  }
+  for (const invalid of [{material:''},{chapterId:''},{chapterRevision:0},{studyScope:'document'}])
+    assert.equal((await post('study',{task:'summary',...invalid})).code,'INVALID_STUDY_CHAPTER');
+});
 async function upload(types) {
   const data = new FormData();
   data.append(

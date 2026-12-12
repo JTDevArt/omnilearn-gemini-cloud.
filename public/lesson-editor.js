@@ -1,4 +1,5 @@
 import { validLessonDraft } from './chat-material.js';
+import { invalidateChapter } from './study-context.js';
 
 const markersIn = text => new Set(String(text).match(/\[(?:(?:Halaman|Page)\s+\d+|\d{1,2}:\d{2}(?::\d{2})?|\d+(?:\.\d+)?s)\]/gi) || []);
 export function validDocumentLesson(lesson, text) {
@@ -65,11 +66,12 @@ export function openChapterEditor(chapter, source, api, onSaved) {
       if (api.getCurrentSource() !== source || source.journey !== journey)
         throw new Error('Sumber sudah berubah. Buka ulang bab.');
       const edit=chapterEdit(Object.fromEntries(new FormData(form)),source.text);
-      const next = {...chapter,...edit,editedAt:Date.now()};
+      const next = {...chapter,...edit,editedAt:Date.now(),studyRevision:(chapter.studyRevision || 1)+1};
       if (!edit.practice) delete next.practice;
       const drafts = {...source.chapterDrafts};
       delete drafts[chapter.id];
       await api.saveSourceFields(source,{
+        ...invalidateChapter(source,chapter),
         journeyOriginal:source.journeyOriginal || structuredClone(journey),
         journey:{...journey,chapters:journey.chapters.map(item=>item===chapter ? next : item)},
         chapterDrafts:drafts,

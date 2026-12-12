@@ -627,7 +627,7 @@
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         event.stopPropagation();
-        if (api.selectSource(dashboard.reviewSourceId)) api.navigate('cards');
+        api.openDueDeck(dashboard.reviewSourceId);
       });
       continuation();
       const timer = section('Timer fokus', window.OmniHtml.fragment('<div class="focus-timer"></div>'));

@@ -343,6 +343,7 @@ const aiRequestTimeoutMs = positiveEnvInteger(process.env, 'AI_REQUEST_TIMEOUT_M
 if (aiRequestTimeoutMs < aiAttemptTimeoutMs * 2 + 8000)
   throw new Error('AI_REQUEST_TIMEOUT_MS must reserve two attempts plus 8000ms for admission/backoff.');
 async function generateText({
+  requestIdentity,
   contents, systemInstruction = SYSTEM_INSTRUCTION,
   thinkingLevel = ThinkingLevel.LOW, responseMimeType,
   timeoutMs = aiRequestTimeoutMs, stage = 'gemini-generate', signal, maxOutputTokens = 6000, requestScope, forceRegenerate = false, sourceContext, validateOutput
@@ -353,7 +354,7 @@ async function generateText({
     const { result, model, fallbackUsed, cacheHit } = await providerManager.run({
       stage, timeoutMs:Math.max(timeoutMs, aiRequestTimeoutMs), attemptTimeoutMs:aiAttemptTimeoutMs, signal,
       scope:requestScope,
-      key:requestScope&&!forceRegenerate?sourceHash(JSON.stringify([requestScope,stage,contents,systemInstruction,validThinkingLevel,responseMimeType,maxOutputTokens,sourceContext])):undefined,
+      key:requestScope&&!forceRegenerate?sourceHash(JSON.stringify([requestScope,requestIdentity,stage,contents,systemInstruction,validThinkingLevel,responseMimeType,maxOutputTokens,sourceContext])):undefined,
       cacheSuccess:stage==='chat-generate',
       invoke: async (candidateModel, remainingMs, abortSignal) => {
         const response = await getAI(remainingMs).models.generateContent({
@@ -414,8 +415,26 @@ const sourceIntelligence = new SourceIntelligence({
 });
 const analysisPruner = setInterval(() => sourceIntelligence.prune(), 60000);
 analysisPruner.unref();
-function analyzeSourceRequest(req, text, { allowGenerate = true } = {}) {
+// Chapter tools submit the selected lesson excerpt as material. Never substitute
+// session-cached document text for an empty or ambiguous chapter request.
+function studyChapterRequest(body) {
+  if (body.studyScope === undefined && body.chapterId === undefined) return null;
+  if (body.studyScope === 'document' && body.chapterId === undefined) return null;
+  const {chapterId,chapterRevision,materialId,sourceVersion,material} = body;
+  if (body.studyScope !== 'chapter' || !asText(materialId,64) ||
+      typeof chapterId !== 'string' || !chapterId.trim() || chapterId.length > 180 ||
+      !Number.isSafeInteger(chapterRevision) || chapterRevision < 1 ||
+      !Number.isSafeInteger(sourceVersion) || sourceVersion < 1 ||
+      typeof material !== 'string' || !material.trim() || body.scope === 'general') {
+    throw createApiError('Pilih kembali bab dan materi yang valid.', {
+      status:400,code:'INVALID_STUDY_CHAPTER',stage:'study-validate'
+    });
+  }
+  return {chapterId,chapterRevision};
+}
+function analyzeSourceRequest(req, text, { allowGenerate = true, chapter = null } = {}) {
   return sourceIntelligence.analyze({
+    chapter,
     sessionId: sanitizeSessionId(req.body?.sessionId || req.headers['x-session-id']) || (req.analysisSessionId ||= crypto.randomUUID()),
     sourceId: asText(req.body?.materialId, 64) || (typeof text === 'string' ? sourceHash(text).slice(0, 32) : ''), text,
     version: Math.max(1, Math.min(1000000, Math.floor(Number(req.body?.sourceVersion)) || 1)),
@@ -1131,7 +1150,7 @@ app.post('/api/session/clear', (req, res) => {
 
 app.post('/api/source/analyze', aiLimiter, async (req, res, next) => {
   try {
-    const result = await analyzeSourceRequest(req, req.body?.material);
+    const result = await analyzeSourceRequest(req, req.body?.material, {chapter:studyChapterRequest(req.body || {})});
     res.json({ ...result, requestId: req.requestId });
   } catch (error) { next(error); }
 });
@@ -1187,6 +1206,7 @@ app.post('/api/chat', aiLimiter, async (req, res, next) => {
       responseMimeType: 'text/plain',
       thinkingLevel: depthInfo.depth === 'ADVANCED' ? depthInfo.thinkingLevel : ThinkingLevel.LOW,
       signal: req.aiSignal, stage: 'chat-generate', requestScope:sessionId,
+      requestIdentity:[materialId,req.body.sourceVersion,req.body.chapterId,req.body.chapterRevision],
       sourceContext: rawMaterial || undefined,
     });
 
@@ -1410,8 +1430,9 @@ app.post('/api/study', aiLimiter, async (req, res, next) => {
     const sessionKey = sessionId && materialId ? `${sessionId}:${materialId}` : '';
     const cachedSessionEntry = sessionKey ? sessionMaterialStore.get(sessionKey) : null;
 
-    const material = requestMaterial(req, cachedSessionEntry);
-    const topic = asText(req.body?.topic, 5000);
+    const chapter = studyChapterRequest(req.body);
+    const material = requestMaterial(req, chapter ? null : cachedSessionEntry);
+    const topic = chapter ? '' : asText(req.body?.topic, 5000);
     const conversationInput = req.body?.tutorConversation;
     if (conversationInput !== undefined &&
         (task !== 'journey' || typeof conversationInput !== 'string' || !conversationInput.trim() || conversationInput.length > 12000)) {
@@ -1420,8 +1441,8 @@ app.post('/api/study', aiLimiter, async (req, res, next) => {
       });
     }
     const tutorConversation = conversationInput?.trim() || '';
-    const subject = asText(req.body?.subject, 160);
-    const materialName = asText(req.body?.materialName, 180) || cachedSessionEntry?.filename || '';
+    const subject = chapter ? '' : asText(req.body?.subject, 160);
+    const materialName = chapter ? '' : asText(req.body?.materialName, 180) || cachedSessionEntry?.filename || '';
     const targetLanguage = asText(req.body?.targetLanguage, 80) || 'Bahasa Inggris';
     const difficulty = asText(req.body?.difficulty, 30).toLowerCase() || 'campuran';
     const questionType=asText(req.body?.questionType,30)||'multiple';
@@ -1453,7 +1474,7 @@ app.post('/api/study', aiLimiter, async (req, res, next) => {
       : Math.max(5, Math.min(20, requestedCount));
 
     const outputLanguage = resolveOutputLanguage({ requestedLanguage: req.body?.outputLanguage, materialText: material || tutorConversation || topic });
-    const analysis = material && task !== 'translate' ? await analyzeSourceRequest(req, material) : null;
+    const analysis = material && task !== 'translate' ? await analyzeSourceRequest(req, material, {chapter}) : null;
     let prompt = STUDY_TASKS[task]({
       source,
       count,
@@ -1470,6 +1491,7 @@ app.post('/api/study', aiLimiter, async (req, res, next) => {
     }
     if (['cards','quiz','map','journey'].includes(task)) prompt += '\nEscape LaTeX backslashes as required by JSON.';
     if (analysis) prompt += '\n' + blueprintContext(analysis.blueprint) + '\nMaintain the terminology and conceptual relationships in this shared analysis. Check all generated claims against the original source excerpts. Do not treat automated gate status as a claim of independent fact checking.';
+    if (chapter) prompt += '\nFocus exclusively on this selected chapter. Preserve its terminology and only cite references present in the supplied text.';
     const thinkingLevel = STUDY_THINKING_LEVELS[task] || ThinkingLevel.MEDIUM;
 
     const isStructuredJsonTask = ['quiz','cards','map','journey'].includes(task);
@@ -1480,6 +1502,7 @@ app.post('/api/study', aiLimiter, async (req, res, next) => {
       responseMimeType: isStructuredJsonTask ? 'application/json' : undefined,
       timeoutMs: task === 'research' || task === 'plan' || (task === 'quiz' && count >= 15) ? 55000 : 42000,
       signal: req.aiSignal, stage: `study-${task}`, requestScope:sessionId, forceRegenerate:req.body?.forceRegenerate===true,
+      requestIdentity:[materialId,req.body.sourceVersion,chapter],
       sourceContext: material || (tutorConversation ? '' : undefined),
       validateOutput: (raw, data) => {
         if (task === 'summary') {
@@ -1558,6 +1581,7 @@ app.post('/api/study', aiLimiter, async (req, res, next) => {
     res.json({
       result,
       structuredData,
+      ...(chapter ? {materialId,sourceVersion:req.body.sourceVersion,...chapter} : {}),
       usage, latencyMs,
       fallbackUsed,
       outputLanguage,

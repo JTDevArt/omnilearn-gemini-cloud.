@@ -438,9 +438,7 @@ export function renderExams(host, api) {
   savedBanks.append(
     button('Ambil kuis materi tersimpan', () => {
       try {
-        const quiz = Object.values(source.generated || {})
-          .map((entry) => entry.quizState || entry.quizV4)
-          .find((value) => value?.questions?.length);
+        const quiz = api.currentQuiz();
         if (!quiz)
           throw new Error(
             'Buat kuis terlebih dahulu, atau edit bank soal manual.'

@@ -71,6 +71,10 @@ globalThis.fetch = async (input, options = {}) => {
       limitations: [],
       knowledgeGaps: [],
     });
+  } else if (prompt.includes('Focus exclusively on this selected chapter')) {
+    if (!prompt.includes('Radius joins the centre') || prompt.includes('UNRELATED_TOPIC'))
+      return new Response(JSON.stringify({error:{code:400,message:'Incorrect chapter prompt'}}),{status:400});
+    text = 'Fixture summary of radius and circle geometry.';
   } else if (prompt.includes('Build a concise learning journey')) {
     const grounded = prompt.includes('sole grounding for claims and citations');
     const general = prompt.includes('Prior assistant claims may be wrong') && !prompt.includes('sole grounding');

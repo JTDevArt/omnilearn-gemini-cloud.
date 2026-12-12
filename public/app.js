@@ -62,6 +62,14 @@ let materialVersion = 1;
 let activeRequestToken = 0;
 let activeStudyAbortController = null;
 const tabViewCache = new Map();
+let pendingTool = null;
+
+function interruptTool() {
+  if (!pendingTool) return;
+  pendingTool = null;
+  cancelActiveStudyRequest();
+  setBusy(false);
+}
 
 function cancelActiveStudyRequest() {
   if (activeStudyAbortController) {
@@ -631,7 +639,8 @@ function discussQuizMistake(question, answer, source) {
   const product = window.OmniProduct;
   const current = product?.getCurrentSource();
   if (!product || busy || uploadInFlight ||
-      current?.id !== source?.id || current?.version !== source?.version) return;
+      current?.id !== source?.id || current?.version !== source?.version ||
+      (source && product.studyContext('quiz').suffix !== source.suffix)) return;
   const scope = source ? 'document' : 'general';
   product.navigate('chat');
   if (document.body.dataset.appView !== 'chat') return;
@@ -644,7 +653,7 @@ function discussQuizMistake(question, answer, source) {
     'Kunci kuis: ' + (question.options[question.correctAnswer] || '').slice(0, 1500)
   ].join(' ');
   const {materialId, sourceVersion} = product.chatRequestContext();
-  quizMistakeDraft = {materialId, sourceVersion, message};
+  quizMistakeDraft = {materialId, sourceVersion, message, suffix:source?.suffix};
   chatInput.value = message;
   chatInput.focus();
 }
@@ -656,7 +665,8 @@ async function sendChat(event) {
   if (quizMistakeDraft) {
     const context = window.OmniProduct?.chatRequestContext();
     if (message === quizMistakeDraft.message &&
-        (context?.materialId !== quizMistakeDraft.materialId || context?.sourceVersion !== quizMistakeDraft.sourceVersion)) {
+        (context?.materialId !== quizMistakeDraft.materialId || context?.sourceVersion !== quizMistakeDraft.sourceVersion ||
+          (quizMistakeDraft.materialId && window.OmniProduct.studyContext('quiz').suffix !== quizMistakeDraft.suffix))) {
       chatFeedback.textContent = 'Draf kuis ini memakai sumber berbeda. Pilih kembali sumber yang benar sebelum mengirim.';
       return;
     }
@@ -677,7 +687,7 @@ async function sendChat(event) {
   const context = product?.chatRequestContext() || {history: chatHistory.slice(-24), material: materialText, materialId, materialName};
   const request = {...context, message, outputLanguage: $('outputLanguage')?.value || 'auto'};
   if (chatRetry?.version === capturedVersion && chatRetry.message === message &&
-      chatRetry.chapterId === context.chapterId) {
+      chatRetry.chapterId === context.chapterId && chatRetry.chapterRevision === context.chapterRevision) {
     if (chatRetry.retryAt > Date.now()) {
       chatFeedback.textContent = 'Tunggu hingga ' + new Date(chatRetry.retryAt).toLocaleTimeString('id-ID') + ' sebelum mencoba lagi.';
       activeStudyAbortController = null;
@@ -692,7 +702,7 @@ async function sendChat(event) {
   chatMessages.querySelectorAll('.ai-error').forEach(node => node.remove());
   const question = addMessage('user', message);
   const pending = addMessage('assistant', 'Menyiapkan jawaban…', 'pending');
-  chatRetry = {message, version: capturedVersion, chapterId: context.chapterId, question, answer: pending};
+  chatRetry = {message, version: capturedVersion, chapterId: context.chapterId, chapterRevision:context.chapterRevision, question, answer: pending};
   setBusy(true);
   chatFeedback.textContent = '';
   try {
@@ -793,12 +803,16 @@ function clearVisibleToolOutput() {
 }
 window.OmniProductSourceChange = clearVisibleToolOutput;
 
+function quizEventId(question) {
+  const context = window.OmniProduct.studyContext('quiz');
+  return `quiz:${materialId}:r${window.OmniProduct.sourceRequest().sourceVersion}${context.suffix}:${question}`;
+}
 function renderInteractiveQuiz() {
   const practice = Array.isArray(quizState.mistakePractice?.questionIndexes) ? quizState.mistakePractice : null;
   const reviewing = Boolean(practice?.active);
   const attempt = reviewing ? practice : quizState;
   const source = window.OmniProduct?.getCurrentSource();
-  const sourceRef = source && {id:source.id, version:source.version};
+  const sourceRef = source && {id:source.id, version:source.version, suffix:window.OmniProduct.studyContext('quiz').suffix};
   const focusQuiz = () => {
     renderInteractiveQuiz();
     toolOutput.querySelector('[data-quiz-focus]')?.focus();
@@ -997,7 +1011,7 @@ function renderInteractiveQuiz() {
       isCorrect
     };
     attempt.submittedCurrent = true;
-    if (!reviewing) window.OmniProduct?.record({id:`quiz:${materialId}:${currentQ.question}`,type:'quiz',correct:isCorrect,topic:currentQ.question});
+    if (!reviewing) window.OmniProduct?.record({id:quizEventId(currentQ.question),type:'quiz',correct:isCorrect,topic:currentQ.question});
     renderInteractiveQuiz();
   });
 
@@ -1014,8 +1028,8 @@ function renderInteractiveQuiz() {
   });
 }
 
-function renderInteractiveFlashcards() {
-  if(window.OmniProduct?.renderDeck?.(flashcardState.allCards))return;
+function renderInteractiveFlashcards(entry) {
+  if(window.OmniProduct?.renderDeck?.(flashcardState.allCards,entry))return;
   const all = flashcardState.allCards;
   if (!Array.isArray(all) || !all.length) return;
 
@@ -1260,6 +1274,7 @@ function renderInteractiveConceptMap() {
       const idx = Number(btn.dataset.branchIdx);
       if (conceptMapState.branches[idx]) {
         conceptMapState.branches[idx].collapsed = !conceptMapState.branches[idx].collapsed;
+        window.OmniProduct.persist();
         renderInteractiveConceptMap();
       }
     });
@@ -1267,11 +1282,13 @@ function renderInteractiveConceptMap() {
 
   $('cmapExpandAllBtn')?.addEventListener('click', () => {
     conceptMapState.branches.forEach(b => { b.collapsed = false; });
+    window.OmniProduct.persist();
     renderInteractiveConceptMap();
   });
 
   $('cmapCollapseAllBtn')?.addEventListener('click', () => {
     conceptMapState.branches.forEach(b => { b.collapsed = true; });
+    window.OmniProduct.persist();
     renderInteractiveConceptMap();
   });
 }
@@ -1286,13 +1303,14 @@ function getTabCacheKey(task, customTopic = '') {
   const subjectText = $('subjectResult').textContent.startsWith('Bidang pilihan:') ? $('subjectResult').textContent.replace('Bidang pilihan:', '').trim() : '';
   const topicSig = materialText.trim() ? `mat:${materialId || materialName}:r${window.OmniProduct?.sourceRequest().sourceVersion || 1}:${materialText.length}` : `top:${customTopic || chatInput.value.trim() || subjectText || 'default'}`;
 
+  const suffix = materialText.trim() ? window.OmniProduct?.studyContext(task).suffix || '' : '';
   let optSig = '';
   if (task === 'summary') optSig = summaryStyle;
   else if (task === 'quiz') optSig = `${quizDifficulty}:${quizCount}:${document.querySelector('#quizQuestionType')?.value||'multiple'}`;
   else if (task === 'cards') optSig = `${cardsCount}`;
   else if (task === 'translate') optSig = `${targetLang}:${chatInput.value.trim().slice(0, 80)}`;
 
-  return `ai4-v${materialVersion}|${task}|${topicSig}|${outputLanguage}|${optSig}`;
+  return `ai4-v${materialVersion}|${task}|${topicSig}${suffix}|${outputLanguage}|${optSig}`;
 }
 
 function restoreCachedTabView(cachedEntry, task) {
@@ -1308,7 +1326,7 @@ function restoreCachedTabView(cachedEntry, task) {
     renderInteractiveQuiz();
   } else if (task === 'cards' && cachedEntry.flashcardState?.allCards?.length) {
     flashcardState = cachedEntry.flashcardState;
-    renderInteractiveFlashcards();
+    renderInteractiveFlashcards(cachedEntry);
   } else if (task === 'map' && cachedEntry.conceptMapState?.centralTopic) {
     conceptMapState = cachedEntry.conceptMapState;
     renderInteractiveConceptMap();
@@ -1336,7 +1354,9 @@ async function runTool(task, customTopic = '', forceRegenerate = false) {
   }
 
   const subjectText = $('subjectResult').textContent.startsWith('Bidang pilihan:') ? $('subjectResult').textContent.replace('Bidang pilihan:', '').trim() : '';
-  const topic = customTopic || typedText || subjectText || 'dasar-dasar ilmu pengetahuan umum';
+  const context = window.OmniProduct.studyContext(task);
+  const scoped = ['cards','quiz','summary','map'].includes(task) && materialText.trim();
+  const topic = scoped ? (context.title || '') : customTopic || typedText || subjectText || 'dasar-dasar ilmu pengetahuan umum';
 
   const summaryStyle = $('summaryStyle') ? $('summaryStyle').value : 'ringkasan_lengkap';
   const quizDifficulty = $('quizDifficulty') ? $('quizDifficulty').value : 'campuran';
@@ -1344,6 +1364,12 @@ async function runTool(task, customTopic = '', forceRegenerate = false) {
   const cardsCount = $('cardsCount') ? Number($('cardsCount').value) || 10 : 10;
   const outputLanguage = $('outputLanguage') ? $('outputLanguage').value : 'auto';
   const count = task === 'quiz' ? quizCount : (task === 'cards' ? cardsCount : 10);
+  const questionType = $('quizQuestionType')?.value || 'multiple';
+  const request = {
+    task, materialId, ...window.OmniProduct.sourceRequest(), ...context.fields,
+    topic, summaryStyle, difficulty:quizDifficulty, questionType, outputLanguage,
+    count, targetLanguage:$('targetLanguage').value
+  };
 
   cancelActiveStudyRequest();
   const abortController = new AbortController();
@@ -1352,6 +1378,9 @@ async function runTool(task, customTopic = '', forceRegenerate = false) {
   const capturedMaterialVersion = materialVersion;
 
   const loading = document.createElement('div');
+  pendingTool = abortController;
+  const currentRequest = () => requestToken === activeRequestToken && capturedMaterialVersion === materialVersion &&
+    getTabCacheKey(task,customTopic) === cacheKey;
   loading.className = 'study-loading';
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
@@ -1368,7 +1397,9 @@ async function runTool(task, customTopic = '', forceRegenerate = false) {
   try {
     if (materialText.trim() && task !== 'translate') {
       status.textContent = 'Memeriksa materi…';
-      await window.OmniProduct?.ensureAnalysis(abortController.signal);
+      await window.OmniProduct.ensureAnalysis(abortController.signal,context);
+      abortController.signal.throwIfAborted();
+      if (!currentRequest()) return;
     }
     status.textContent = {
       quiz: 'Menyusun soal dan kunci jawaban…',
@@ -1379,41 +1410,35 @@ async function runTool(task, customTopic = '', forceRegenerate = false) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        task,
-        sessionId,
-        material: materialText,
-        materialId,
-        topic,
-        subject: customTopic || subjectText,
-        materialName,
-        count,
-        difficulty: quizDifficulty,
-        questionType: document.querySelector('#quizQuestionType')?.value || 'multiple',
-        summaryStyle,
-        targetLanguage: $('targetLanguage').value,
-        outputLanguage,
-        forceRegenerate: Boolean(forceRegenerate),
-        ...window.OmniProduct?.sourceRequest()
+        ...request, sessionId,
+        material: context.material ?? materialText,
+        subject: scoped ? '' : customTopic || subjectText,
+        materialName: context.title || materialName,
+        forceRegenerate: Boolean(forceRegenerate)
       })
     }, { timeoutMs: 120000, stageContext: `study-${task}`, externalSignal: abortController.signal });
 
     // Ignore stale response if document or request changed while in-flight
-    if (requestToken !== activeRequestToken || capturedMaterialVersion !== materialVersion) {
-      return;
-    }
+    abortController.signal.throwIfAborted();
+    if (!currentRequest()) return;
 
+    const formattedMarkdown = typeof data.result === 'string' ? data.result.trim() : '';
+    const mismatch = ['materialId','sourceVersion','chapterId','chapterRevision']
+      .some(field=>data[field] !== undefined && data[field] !== request[field]);
+    if (mismatch || !window.OmniProduct.validStudyOutput(task,data,questionType))
+      throw window.OmniAIResponse.failure({
+        status:422, requestId:data.requestId || '',
+        data:{code:'INVALID_AI_OUTPUT',error:mismatch ? 'Hasil tidak cocok dengan materi atau bab aktif.' : ''}
+      });
     if (data.outputLanguage && materialMeta && !materialMeta.detectedLanguage) {
       materialMeta.detectedLanguage = data.outputLanguage;
       renderMaterialBadgeAndSidebar();
     }
-
-    const formattedMarkdown = typeof data.result === 'string' ? data.result.trim() : '';
-    if (!formattedMarkdown)
-      throw window.OmniAIResponse.failure({data:{code:'INVALID_AI_OUTPUT'},requestId:data.requestId || ''});
     lastOutput = formattedMarkdown;
     lastOutputHtml = renderMarkdownToSafeHtml(formattedMarkdown);
 
-    const cacheEntry = { markdown: formattedMarkdown, provider:{model:data.model,fallbackUsed:data.fallbackUsed} };
+    const cacheEntry = { ...context.fields, markdown: formattedMarkdown, generatedAt:Date.now(),
+      settings:{outputLanguage,count}, provider:{model:data.model,fallbackUsed:data.fallbackUsed} };
     window.OmniRecovery?.notice(data);
 
     if(task === 'quiz' && data.structuredData?.type === 'quiz-v4') {
@@ -1431,7 +1456,8 @@ async function runTool(task, customTopic = '', forceRegenerate = false) {
       cacheEntry.quizState = quizState;
       renderInteractiveQuiz();
     } else if (task === 'cards' && data.structuredData?.cards?.length) {
-      window.OmniProduct?.setDeck(data.structuredData.cards);
+      cacheEntry.deck = data.structuredData.cards;
+      cacheEntry.reviews = window.OmniProduct.getSavedTool(cacheKey)?.reviews || {};
       flashcardState = {
         allCards: data.structuredData.cards.map(c => ({
           ...c,
@@ -1444,7 +1470,7 @@ async function runTool(task, customTopic = '', forceRegenerate = false) {
         reviewHardOnly: false
       };
       cacheEntry.flashcardState = flashcardState;
-      renderInteractiveFlashcards();
+      renderInteractiveFlashcards(cacheEntry);
     } else if (task === 'map' && data.structuredData?.centralTopic) {
       conceptMapState = {
         ...data.structuredData,
@@ -1459,14 +1485,16 @@ async function runTool(task, customTopic = '', forceRegenerate = false) {
     tabViewCache.set(cacheKey, cacheEntry);
     window.OmniProduct?.saveTool(cacheKey,cacheEntry);
 
-    if (!data.cached) {
+    window.OmniProduct.clearDeferredTask('/api/study',request);
+    if (!data.cached && !context.fields.chapterId) {
       addMessage('assistant', formattedMarkdown);
       chatHistory.push({ role: 'assistant', content: formattedMarkdown });
       saveSessionState();
     }
     chatFeedback.textContent = `${taskNames[task]} selesai dibuat${data.outputLanguage?.name ? ` (${data.outputLanguage.name})` : ''}.`;
+    return true;
   } catch (error) {
-    if (requestToken !== activeRequestToken || capturedMaterialVersion !== materialVersion) return;
+    if (!currentRequest()) return;
     if (error.isCancelled || abortController.signal.aborted) {
       setBusy(false);
       selectTab(task, customTopic);
@@ -1474,7 +1502,7 @@ async function runTool(task, customTopic = '', forceRegenerate = false) {
       if (initiator instanceof HTMLElement) initiator.focus({preventScroll:true});
       return;
     }
-    window.OmniProduct?.deferTask('/api/study',{task,materialId,sourceVersion:window.OmniProduct?.sourceRequest().sourceVersion,topic,summaryStyle,difficulty:quizDifficulty,questionType:document.querySelector('#quizQuestionType')?.value,outputLanguage,count,targetLanguage:$('targetLanguage').value},error);
+    window.OmniProduct.deferTask('/api/study',request,error);
     toolOutput.classList.remove('md-rendered');
     toolOutput.replaceChildren();
     const notice=document.createElement('section');notice.className='study-error';notice.setAttribute('role','alert');
@@ -1483,7 +1511,7 @@ async function runTool(task, customTopic = '', forceRegenerate = false) {
     const evidenceMismatch=error.kind === 'source' || /bukti analisis tidak cocok dengan teks sumber/i.test(error.message || '');
     const actions=document.createElement('div');actions.className='panel-actions';
     const retry=document.createElement('button');retry.type='button';retry.textContent='Coba buat kembali';
-    retry.onclick=()=>runTool(task,customTopic,true);
+    retry.onclick=()=>{if (currentRequest()) runTool(task,customTopic,true);};
     const review=document.createElement('button');review.type='button';review.textContent='Tinjau sumber';review.onclick=()=>window.OmniProduct?.navigate('sources');
     actions.append(retry,review);
     if (evidenceMismatch) {
@@ -1499,6 +1527,7 @@ async function runTool(task, customTopic = '', forceRegenerate = false) {
       activeStudyAbortController = null;
     }
     if (requestToken === activeRequestToken) {
+      pendingTool = null;
       setBusy(false);
     }
   }
@@ -1520,6 +1549,7 @@ function selectTab(tab, customTopic = '') {
     }
     return;
   }
+  lastOutput = lastOutputHtml = '';
   if(tab==='research'&&window.OmniResearch){window.OmniResearch.mount(document.querySelector('.workspace'),window.OmniProduct);toolOutput.replaceChildren();const button=document.createElement('button');button.textContent='Susun rancangan riset dari materi';button.onclick=()=>runTool('research',customTopic);toolOutput.append(button);return;}
   const cacheKey = getTabCacheKey(tab, customTopic);
   if (tabViewCache.has(cacheKey)) {
@@ -1532,7 +1562,7 @@ function selectTab(tab, customTopic = '') {
     restoreCachedTabView(saved, tab);
     return;
   }
-  const savedDeck=window.OmniProduct?.getCurrentSource()?.deck;
+  const savedDeck=window.OmniProduct?.studyContext(tab).fields.chapterId ? null : window.OmniProduct?.getCurrentSource()?.deck;
   if(tab==='cards' && Array.isArray(savedDeck) && savedDeck.length && window.OmniProduct.renderDeck(savedDeck))return;
   toolOutput.classList.remove('md-rendered');
   toolOutput.replaceChildren();
@@ -1545,6 +1575,10 @@ function selectTab(tab, customTopic = '') {
   }
 }
 document.querySelectorAll('.tab').forEach(button => button.addEventListener('click', () => selectTab(button.dataset.tab)));
+document.addEventListener('change',event=>{
+  if (pendingTool && event.target.matches('#summaryStyle,#quizDifficulty,#quizCount,#quizQuestionType,#cardsCount,#outputLanguage,#targetLanguage'))
+    interruptTool();
+},true);
 $('outputLanguage')?.addEventListener('change', () => {
   renderMaterialBadgeAndSidebar();
   if (activeTab === 'research') { selectTab('research'); return; }
@@ -1798,7 +1832,8 @@ let chatRetry = null;
 $('cancelChat').onclick = () => { activeStudyAbortController?.abort(); };
 $('retryChat').onclick = () => {
   if (!chatRetry || chatRetry.version !== materialVersion || busy) return;
-  if (chatRetry.chapterId !== window.OmniProduct?.chatRequestContext().chapterId) {
+  const context = window.OmniProduct?.chatRequestContext();
+  if (chatRetry.chapterId !== context?.chapterId || chatRetry.chapterRevision !== context?.chapterRevision) {
     chatFeedback.textContent = 'Bab berubah. Kembali ke bab sebelumnya untuk mencoba lagi.';
     return;
   }

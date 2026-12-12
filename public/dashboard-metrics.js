@@ -1,5 +1,6 @@
 import {activityDay} from './learning-activity.js';
 import {reviewStats} from './review-scheduler.js';
+import {reviewDecks} from './study-context.js';
 export function dashboardMetrics(sources = [], profile = {}, activity = {}, now = Date.now(), days = 7) {
   const items=Array.isArray(sources)?sources:[];
   const names=new Set([...(Array.isArray(profile.subjects)?profile.subjects:[]),...items.map(s=>s.subject)].filter(v=>typeof v==='string' && v.trim()));
@@ -19,5 +20,5 @@ export function dashboardMetrics(sources = [], profile = {}, activity = {}, now 
     exams:items.reduce((n,s)=>n+(Array.isArray(s.exams)?s.exams.filter(e=>e.submittedAt).length:0),0),
     materials:items.length, focusMinutes, week,
     recent:[...events].reverse().sort((a,b)=>(Number(b.at)||0)-(Number(a.at)||0)).slice(0,5),
-    reviewSourceId:items.find(source=>Array.isArray(source.deck) && reviewStats(source.deck,source.reviews || {},now).due>0)?.id || null};
+    reviewSourceId:items.find(source=>reviewDecks(source).some(item=>reviewStats(item.deck,item.reviews || {},now).due>0))?.id || null};
 }

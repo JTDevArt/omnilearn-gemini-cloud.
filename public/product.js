@@ -229,6 +229,7 @@
   const workspace = shell.querySelector('.workspace');
   const studyShell = window.OmniStudyShell.mount(workspace);
   const {lessonTitle,lessonChapter,titleSuggestion} = await import('/lesson-label.js');
+  const {studyContext,validStudyOutput,reviewDecks} = await import('/study-context.js');
   const panel = document.createElement('div');
   const chatHome = document.createComment('Conversation workspace anchor');
   const feedbackHome = document.createComment('Diagnostics workspace anchor');
@@ -496,7 +497,7 @@
       acceptPartial: source?.acceptPartial === true,
     };
   }
-  async function ensureAnalysis(signal) {
+  async function ensureAnalysis(signal,context) {
     const source = sources.find((source) => source.id === materialId);
     if (!source) throw new Error('Pilih materi terlebih dahulu.');
     if (!source.text?.trim()) throw new Error('Tinjau teks sumber sebelum meminta analisis.');
@@ -514,7 +515,8 @@
         body: JSON.stringify({
           sessionId,
           materialId: source.id,
-          material: source.text,
+          material: context?.material ?? source.text,
+          ...context?.fields,
           outputLanguage: language,
           ...sourceRequest(),
         }),
@@ -529,6 +531,9 @@
       throw new Error(
         'Materi berubah selama analisis. Ulangi dari sumber aktif.'
       );
+    signal?.throwIfAborted();
+    // Only full-document evidence belongs in the source review panel.
+    if (context?.fields.chapterId) return result.blueprint;
     source.blueprint = result.blueprint;
     source.blueprintLanguage = language;
     persist();
@@ -544,29 +549,21 @@
       toast('Statistik sesi belum bisa disimpan.');
     }
   }
-  let freeDeck = [],
-    freeReviews = {};
-  function renderDeck(cards) {
+  function renderDeck(cards,entry) {
     if (!window.OmniWorkbench) return false;
-    const source = sources.find((s) => s.id === materialId);
+    const source = sources.find(s=>s.id===materialId);
+    const owner = entry?.deck ? entry : source || {};
+    const scope = entry ? getTabCacheKey('cards').replace(/^ai4-v\d+\|/, '') : materialId;
     window.OmniWorkbench.installFlashcards(toolOutput, {
-      cards: source ? (source.deck || cards) : (freeDeck.length ? freeDeck : cards),
-      reviews: source ? (source.reviews || {}) : freeReviews,
-      session: source?.reviewSession,
-      onSessionChange(session) { if (source) { source.reviewSession = session; persist(); } },
-      onCardsChange(updated) {
-        if (source) source.deck = updated;
-        else freeDeck = updated;
-        persist();
-      },
+      cards:owner.deck || cards, reviews:owner.reviews || {}, session:owner.reviewSession,
+      onSessionChange(session) { owner.reviewSession = session; persist(); },
+      onCardsChange(updated) { owner.deck = updated; persist(); },
       onReview(updated, meta) {
-        if (source) {
-          source.reviews = updated;
-          persist();
-        } else freeReviews = updated;
+        owner.reviews = updated;
+        persist();
         if (meta?.type === 'grade')
           record({
-            id: `review:${materialId}:${meta.review.reviewedAt}:${meta.card.front}`,
+            id: `review:${scope}:${meta.review.reviewedAt}:${meta.card.front}`,
             type: 'review',
             topic: materialName,
           });
@@ -575,6 +572,24 @@
     return true;
   }
   window.OmniProduct = {
+    validStudyOutput,
+    studyContext: task => studyContext(sources.find(s=>s.id===materialId),task),
+    openDueDeck(id) {
+      const source = sources.find(s=>s.id===id);
+      const deck = reviewDecks(source).find(item=>item.deck.some(card=>{
+        const review = item.reviews?.[JSON.stringify([card.front,card.back])];
+        return !review || review.dueAt <= Date.now();
+      }));
+      if (!deck || !selectSource(id)) return;
+      source.studyScope = deck.chapterId ? 'chapter' : 'document';
+      if (deck.chapterId) source.activeChapter = deck.chapterId;
+      if (deck.settings) {
+        $('cardsCount').value = deck.settings.count;
+        $('outputLanguage').value = deck.settings.outputLanguage;
+      }
+      persist();
+      navigate('cards');
+    },
     lessonTitle,
     lessonChapter,
     getSource: id => sources.find(source => source.id === id),
@@ -625,12 +640,14 @@
     chatRequestContext() {
       const scope = window.OmniProduct.getChatScope();
       const source = scope === 'document' ? sources.find(s => s.id === materialId) : null;
+      const chapter = source?.studyScope === 'document' ? null : lessonChapter(source);
       return {
         scope, history: (source ? chatHistory : freeChat).slice(-24),
         material: source?.text || '', materialId: source?.id || '',
         materialName: source ? lessonTitle(source) : '',
         ...(source ? sourceRequest() : {sourceVersion: undefined, sourcePartial: false, acceptPartial: false}),
-        chapterId: source ? lessonChapter(source)?.id : undefined,
+        chapterId: chapter?.id,
+        chapterRevision: chapter ? chapter.studyRevision || 1 : undefined,
         learningContext: source ? window.OmniProduct.context() : {chapter:null},
       };
     },
@@ -733,10 +750,15 @@
           'Versi sumber berubah. Pulihkan versi yang sesuai atau buat permintaan baru.'
         );
       if (source) {
-        if (task.body.chapterId && !source.journey?.chapters?.some(c => c.id === task.body.chapterId))
+        if (task.body.chapterId && !source.journey?.chapters?.some(c => c.id === task.body.chapterId &&
+            (!task.body.chapterRevision || (c.studyRevision || 1) === task.body.chapterRevision)))
           throw new Error('Bab berubah. Buka kembali materi dan buat pertanyaan baru.');
         if (!selectSource(source.id)) return;
-        if (task.body.chapterId) source.activeChapter = task.body.chapterId;
+        if (task.body.chapterId) {
+          source.activeChapter = task.body.chapterId;
+          source.studyScope = 'chapter';
+        }
+        if (task.route === '/api/study') source.studyScope = task.body.chapterId ? 'chapter' : 'document';
       }
       else {
         capture();
@@ -757,16 +779,17 @@
         ['targetLanguage', 'targetLanguage'],
       ])
         if (task.body[field] && $(id)) $(id).value = task.body[field];
-      if (task.body.count)
+      if (task.body.count && ['cards','quiz'].includes(task.body.task))
         $(task.body.task === 'cards' ? 'cardsCount' : 'quizCount').value =
           task.body.count;
-      chatInput.value = task.body.message || task.body.topic || '';
+      if (task.route === '/api/chat' || !source) chatInput.value = task.body.message || task.body.topic || '';
       if (task.route === '/api/chat') {
         navigate('chat');
         if (await sendChat() && pendingTasks.includes(task)) window.OmniProduct.removeTask(id);
       } else {
-        window.OmniProduct.removeTask(id);
         navigate(task.body.task);
+        if (await runTool(task.body.task,source ? '' : task.body.topic,true) && pendingTasks.includes(task))
+          window.OmniProduct.removeTask(id);
       }
     },
     addSource(input) {
@@ -951,6 +974,10 @@
       }
     },
     getCurrentSource: () => sources.find((s) => s.id === materialId),
+    currentQuiz() {
+      const entry = window.OmniProduct.getSavedTool(getTabCacheKey('quiz'));
+      return entry?.quizState || entry?.quizV4;
+    },
     getSavedTool(cacheKey) {
       return sources.find((s) => s.id === materialId)?.generated?.[
         cacheKey.replace(/^ai4-v\d+\|/, '')
@@ -960,19 +987,14 @@
       const source = sources.find((s) => s.id === materialId);
       if (source) {
         source.generated ||= {};
+        if (!entry.studyScope) Object.assign(entry,studyContext(source,'map').fields);
         source.generated[cacheKey.replace(/^ai4-v\d+\|/, '')] = entry;
         return persist();
       }
     },
-    setDeck(cards) {
-      const source = sources.find((s) => s.id === materialId);
-      if (source) source.deck = cards;
-      else freeDeck = cards;
-      persist();
-    },
     context() {
       const source = sources.find((s) => s.id === materialId);
-      const chapter = lessonChapter(source);
+      const chapter = source?.studyScope === 'document' ? null : lessonChapter(source);
       return {
         profile: {education: profile.education, subject: profile.subject, goal: profile.goal},
         chapter: chapter
@@ -984,9 +1006,10 @@
   if (materialText && !sources.some((source) => source.id === materialId))
     capture();
   function selectSource(id, force = false) {
-    if (busy || uploadInFlight) return false;
     const source = sources.find((s) => s.id === id);
     if (!source) return false;
+    if (materialId !== id || force) interruptTool();
+    if (busy || uploadInFlight) return false;
     if (materialId === id && !force) {
       return chatScope === 'document' || window.OmniProduct.setChatScope('document');
     }
@@ -999,6 +1022,7 @@
     cancelActiveStudyRequest();
     materialVersion++;
     tabViewCache.clear();
+    toolOutput.replaceChildren();
     $('retryChat').hidden = true;
     materialText = source.text;
     materialName = source.name;
@@ -1136,6 +1160,8 @@
           'journeyOriginal',
           'practiceDrafts',
           'chapterDrafts',
+          'chapterWork',
+          'studyScope',
           'reviewSession',
           'podcastText',
           'activeChapter',
@@ -1190,7 +1216,7 @@
         conceptMapState = structuredClone(
           window.OmniProduct.getSavedTool(getTabCacheKey('map'))
             ?.conceptMapState || {
-            centralTopic: lessonTitle(active),
+            centralTopic: studyContext(active,'map').title || lessonTitle(active),
             summary: '',
             branches: [],
             relationships: [],
@@ -1263,23 +1289,36 @@
       });
     }
   }
+  function studyDraft(source, context) {
+    if (!context.fields.chapterId) return source;
+    const work = source.chapterWork ||= {};
+    return work['chapter:'+context.fields.chapterId] ||= {};
+  }
+  function scopedOutput() {
+    return ['summary','quiz','cards','map']
+      .map(task=>window.OmniProduct.getSavedTool(getTabCacheKey(task)))
+      .filter(entry=>entry?.markdown)
+      .sort((a,b)=>(b.generatedAt || 0)-(a.generatedAt || 0))[0]?.markdown || '';
+  }
   function notesView() {
     const source = sources.find((s) => s.id === materialId);
+    const context = studyContext(source,'note-editor');
+    const draft = studyDraft(source,context);
     if (window.OmniWorkbench) {
-      let value = source?.notes || '';
+      let value = draft?.notes || '';
       try {
         if (!source)
           value = sessionStorage.getItem('omnilearn-free-note') || '';
       } catch {}
       window.OmniWorkbench.installNotes(panel, {
         value,
-        sourceName: source ? lessonTitle(source) : 'Catatan bebas',
+        sourceName: source ? [lessonTitle(source),context.title].filter(Boolean).join(' · ') : 'Catatan bebas',
         storageLabel: durableAvailable
           ? 'Tersimpan di browser perangkat ini.'
           : 'Tersimpan sementara di tab ini.',
         async onSave(value) {
           if (source) {
-            source.notes = value;
+            draft.notes = value;
             if (!persist())
               throw new Error(
                 'Penyimpanan penuh; ekspor catatan untuk menyimpannya.'
@@ -1294,7 +1333,7 @@
           if (durableAvailable) await durableWrite;
         },
         onAssist(action, value) {
-          lastOutput = value;
+          if (!window.OmniProduct.setChatScope(source ? 'document' : 'general')) return;
           const instruction =
             {
               summarize: 'Ringkas catatan ini',
@@ -1312,11 +1351,11 @@
     const editor = panel.querySelector('#noteEditor');
     try {
       editor.value =
-        source?.notes || sessionStorage.getItem('omnilearn-free-note') || '';
+        source ? draft.notes || '' : sessionStorage.getItem('omnilearn-free-note') || '';
     } catch {}
     editor.addEventListener('input', () => {
       if (source) {
-        source.notes = editor.value;
+        draft.notes = editor.value;
         persist();
       } else
         try {
@@ -1506,6 +1545,8 @@
   function podcastView() {
     disposePodcast();
     const source = sources.find(s => s.id === materialId);
+    const context = studyContext(source,'podcast');
+    const draft = studyDraft(source,context);
     panel.innerHTML =
       `<header class="master-heading"><div><h1>Dengarkan catatanmu</h1><p class="podcast-topic"></p></div></header>
       <div class="podcast-layout">
@@ -1520,7 +1561,7 @@
           <p id="speechStatus" role="status"></p>
         </aside>
       </div>`;
-    panel.querySelector('.podcast-topic').textContent = source ? lessonTitle(source) : 'Naskah bebas';
+    panel.querySelector('.podcast-topic').textContent = source ? [lessonTitle(source),context.title].filter(Boolean).join(' · ') : 'Naskah bebas';
     const audio = panel.querySelector('[data-generated-audio]');
     const download = panel.querySelector('[data-audio-download]');
     let audioUrl;
@@ -1549,13 +1590,17 @@
             {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ text }),
+              body: JSON.stringify({text,materialId,sourceVersion:source?.version,...context.fields}),
             },
             { timeoutMs: 50000, stageContext: 'speech', externalSignal: speechAbort.signal }
           );
-          const bytes = Uint8Array.from(atob(response.audioBase64), (char) =>
+          if (!button.isConnected || speechAbort.signal.aborted || text !== spoken.value.trim() ||
+              window.OmniProduct.getCurrentSource() !== source || studyContext(source,'podcast').suffix !== context.suffix) return;
+          const bytes = Uint8Array.from(atob(response.audioBase64 || ''), (char) =>
             char.charCodeAt(0)
           );
+          if (bytes.length <= 44 || String.fromCharCode(...bytes.slice(0,4)) !== 'RIFF' ||
+              String.fromCharCode(...bytes.slice(8,12)) !== 'WAVE') throw new Error('Audio tidak valid. Coba lagi.');
           if (audioUrl) URL.revokeObjectURL(audioUrl);
           audioUrl = URL.createObjectURL(
             new Blob([bytes], { type: response.mimeType || 'audio/wav' })
@@ -1575,13 +1620,22 @@
       });
     const spoken = panel.querySelector('#spokenText');
     spoken.maxLength = 6000;
-    spoken.value = source?.podcastText ?? (source?.notes || lastOutput || source?.text || profile.freePodcastText || '').slice(0,6000);
+    spoken.value = source ? draft.podcastText ?? (draft.notes || scopedOutput() || context.material || source.text).slice(0,6000)
+      : profile.freePodcastText || '';
     const length = panel.querySelector('.script-length');
     const showLength = () => {
       length.textContent = spoken.value.length.toLocaleString('id-ID') + ' / 6.000 karakter';
     };
     showLength();
-    spoken.oninput = () => { showLength(); if (source) source.podcastText = spoken.value; else profile.freePodcastText = spoken.value; persist(); };
+    spoken.oninput = () => {
+      showLength();
+      audio.pause();
+      audio.hidden = download.hidden = true;
+      panel.querySelector('#speechStatus').textContent = '';
+      if (draft) draft.podcastText = spoken.value;
+      else profile.freePodcastText = spoken.value;
+      persist();
+    };
     if (!('speechSynthesis' in window)) {
       panel.querySelector('#speechStatus').textContent =
         'Text-to-speech tidak tersedia di browser ini.';
@@ -1592,6 +1646,7 @@
   }
   let current = 'learn';
   function navigate(view, push = true) {
+    interruptTool();
     if (recorder?.state === 'recording') {
       toast('Selesaikan rekaman mikrofon sebelum pindah menu.');
       return;
@@ -1875,6 +1930,7 @@
         return;
       }
       if (button.hasAttribute('data-edit-map')) {
+        const originalKey = getTabCacheKey('map');
         const nodes = [
           {
             node: conceptMapState,
@@ -1908,6 +1964,10 @@
         dialog.showModal();
         form.onsubmit = (event) => {
           event.preventDefault();
+          if (getTabCacheKey('map') !== originalKey || !map.isConnected) {
+            dialog.close();
+            return toast('Materi atau bab sudah berubah.');
+          }
           const entry = nodes[Number(form.elements.node.value)];
           const before = entry.node[entry.titleKey];
           const title = form.elements.nodeTitle.value.trim();
@@ -2206,7 +2266,8 @@
       }
     }
     if (button.hasAttribute('data-fill-note')) {
-      panel.querySelector('#noteEditor').value = lastOutput;
+      if (!scopedOutput()) return toast('Belum ada hasil AI untuk materi ini.');
+      panel.querySelector('#noteEditor').value = scopedOutput();
       panel.querySelector('#noteEditor').dispatchEvent(new Event('input'));
     }
     if (button.hasAttribute('data-export-note')) {
@@ -2248,8 +2309,6 @@
       profile = {};
       stickyNotes = [];
       freeChat = [];
-      freeDeck = [];
-      freeReviews = {};
       pendingTasks = [];
       materialId = materialName = materialText = '';
       materialMeta = null;
@@ -2273,7 +2332,9 @@
       navigate('learn');
     }
     if (button.hasAttribute('data-spoken-last')) {
-      const spoken = panel.querySelector('#spokenText'); spoken.value = (lastOutput || '').slice(0,6000); spoken.dispatchEvent(new Event('input'));
+      const value = scopedOutput();
+      if (!value) return toast('Belum ada hasil AI untuk materi ini.');
+      const spoken = panel.querySelector('#spokenText'); spoken.value = value.slice(0,6000); spoken.dispatchEvent(new Event('input'));
     }
     if (button.hasAttribute('data-speak')) {
       speechSynthesis.cancel();

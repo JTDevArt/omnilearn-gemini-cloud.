@@ -145,17 +145,31 @@
       const items = source?.journey?.chapters;
       outlineSummary.textContent = items?.length ? `Daftar bab (${items.length})` : 'Daftar bab';
       if(Array.isArray(items) && items.length) {
+        const scoped = ['summary','cards','quiz','map'].includes(view);
+        if (scoped) {
+          const all = document.createElement('button');
+          all.textContent = 'Seluruh materi';
+          all.setAttribute('aria-current',source.studyScope==='document'?'page':'false');
+          all.onclick = () => {
+            source.studyScope='document';
+            api.persist();
+            api.navigate(view);
+          };
+          chapters.append(all);
+          context.textContent += ' · ' + (api.studyContext(view).title || 'Seluruh materi');
+        }
         items.forEach((chapter,index)=>{
           const button = document.createElement('button');
           const number = document.createElement('span');
           number.textContent = source.completedChapters?.includes(chapter.id) ? '✓' : index + 1;
           button.append(number, ' ' + chapter.title);
-          button.setAttribute('aria-current',String(activeChapter?.id===chapter.id?'page':'false'));
+          button.setAttribute('aria-current',activeChapter?.id===chapter.id && !(scoped && source.studyScope==='document')?'page':'false');
           button.onclick=async()=>{
-            const old=source.activeChapter;button.disabled=true;
-            source.activeChapter=chapter.id;
-            try {await api.persistAsync();api.navigate('journey');}
-            catch(error){source.activeChapter=old;button.disabled=false;status.textContent='Bab belum tersimpan: '+error.message;}
+            button.disabled=true;
+            try {
+              await api.saveSourceFields(source,{activeChapter:chapter.id,studyScope:'chapter'});
+              if (button.isConnected && api.getCurrentSource()===source) api.navigate('journey');
+            } catch(error){button.disabled=false;status.textContent='Bab belum tersimpan: '+error.message;}
           };
           chapters.append(button);
         });
