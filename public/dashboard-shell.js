@@ -133,13 +133,37 @@
                 : /audio/.test(s.meta?.extractionMode || "")
               ? "audio"
               : "document";
+      const collectionPage = view === 'notes' || view === 'pinned';
+      let pinnedOnly = pinned;
+      if (view === 'notes') {
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'pin-filter';
+        toggle.textContent = 'Disematkan';
+        toggle.setAttribute('aria-pressed', 'false');
+        toggle.onclick = () => {
+          pinnedOnly = !pinnedOnly;
+          toggle.setAttribute('aria-pressed', String(pinnedOnly));
+          draw();
+        };
+        node.querySelector('.library-result-count').before(toggle);
+      }
+      function chapterProgress(source) {
+        const chapters = source.journey?.chapters;
+        if (!collectionPage || !Array.isArray(chapters) || !chapters.length) return '';
+        const done = chapters.filter(c => source.completedChapters?.includes(c.id)).length;
+        return `<div class="note-progress"><progress max="${chapters.length}" value="${done}" aria-label="Bab selesai"></progress>${done}/${chapters.length} selesai</div>`;
+      }
       function draw() {
+        if (view === 'notes' && node.isConnected) {
+          host.querySelector('.master-heading p').textContent = dashboard.materials + ' materi · ' + dashboard.notes + ' catatan terisi · ' + sources.filter(source => source.pinned).length + ' disematkan';
+        }
         const query = search.value.trim().toLocaleLowerCase('id');
-        const hasFilters = query || type.value !== 'all' || subject.value;
+        const hasFilters = query || type.value !== 'all' || subject.value || (pinnedOnly && !pinned);
         const list = sources
           .filter(
             (s) =>
-              (!pinned || s.pinned) &&
+              (!pinnedOnly || s.pinned) &&
               (!query || [lessonTitle(s), s.subject, s.notes, s.text].some(value => String(value || '').toLocaleLowerCase('id').includes(query))) &&
               (type.value === "all" || kind(s) === type.value) &&
               (!subject.value || s.subject === subject.value),
@@ -152,7 +176,7 @@
           ? list
               .map(
                 (s) =>
-                  `<article class="master-note"><div class="note-identity"><span class="note-subject">${escape(s.subject || 'Tanpa folder')}</span>${s.pinned ? '<span class="note-pin">Disematkan</span>' : ''}</div><h3><button class="note-title" data-source-id="${escape(s.id)}">${escape(lessonTitle(s))}</button></h3><p class="note-excerpt">${escape((s.notes || s.text || '').trim().slice(0, 180)) || 'Belum ada teks untuk dipelajari.'}</p><div class="note-metadata"><span>${escape(assistantLessonLabel(s) || ({document:'Dokumen',slide:'Slide',audio:'Audio',video:'Video',youtube:'YouTube',paste:'Teks tempel'})[kind(s)])}</span><span>${Array.isArray(s.journey?.chapters) ? `${s.journey.chapters.length} bab` : 'Bab belum disusun'}</span></div>${s.meta?.uploadState && s.meta.uploadState !== 'completed' ? '<p class="note-warning">Ekstraksi belum selesai. Tinjau sumber asli.</p>' : s.meta?.partialRead || s.meta?.truncated ? '<p class="note-warning">Teks sebagian; periksa sumber asli.</p>' : ''}<div class="note-footer"><time>${escape(new Date(s.lastOpenedAt || s.createdAt).toLocaleDateString('id-ID'))}</time><details class="note-actions"><summary aria-label="Kelola ${escape(lessonTitle(s))}">Kelola</summary><div class="panel-actions">${s.text?.trim() ? `<button data-tutor-source="${escape(s.id)}">Pakai di tutor</button>` : ''}<button data-edit-note="${escape(s.id)}">Edit catatan</button><button data-rename-id="${escape(s.id)}">Ubah judul</button><button data-pin-id="${escape(s.id)}" aria-pressed="${!!s.pinned}">${s.pinned ? 'Lepas pin' : 'Sematkan'}</button><button data-source="${escape(s.id)}" data-action="delete">Hapus</button></div><details><summary>Sumber asli</summary><p>${escape(s.name)}</p></details></details></div></article>`,
+                  `<article class="master-note"><div class="note-identity"><span class="note-subject">${escape(s.subject || 'Tanpa folder')}</span>${s.pinned ? '<span class="note-pin">Disematkan</span>' : ''}</div><h3><button class="note-title" data-source-id="${escape(s.id)}">${escape(lessonTitle(s))}</button></h3><p class="note-excerpt">${escape((s.notes || s.text || '').trim().slice(0, 180)) || 'Belum ada teks untuk dipelajari.'}</p><div class="note-metadata"><span>${escape(assistantLessonLabel(s) || ({document:'Dokumen',slide:'Slide',audio:'Audio',video:'Video',youtube:'YouTube',paste:'Teks tempel'})[kind(s)])}</span><span>${Array.isArray(s.journey?.chapters) ? `${s.journey.chapters.length} bab` : 'Bab belum disusun'}</span></div>${chapterProgress(s)}${s.meta?.uploadState && s.meta.uploadState !== 'completed' ? '<p class="note-warning">Ekstraksi belum selesai. Tinjau sumber asli.</p>' : s.meta?.partialRead || s.meta?.truncated ? '<p class="note-warning">Teks sebagian; periksa sumber asli.</p>' : ''}<div class="note-footer"><time>${escape(new Date(s.lastOpenedAt || s.createdAt).toLocaleDateString('id-ID'))}</time><details class="note-actions"><summary aria-label="Kelola ${escape(lessonTitle(s))}">Kelola</summary><div class="panel-actions">${s.text?.trim() ? `<button data-tutor-source="${escape(s.id)}">Pakai di tutor</button>` : ''}<button data-edit-note="${escape(s.id)}">Edit catatan</button><button data-rename-id="${escape(s.id)}">Ubah judul</button><button data-pin-id="${escape(s.id)}" aria-pressed="${!!s.pinned}">${s.pinned ? 'Lepas pin' : 'Sematkan'}</button><button data-source="${escape(s.id)}" data-action="delete">Hapus</button></div><details><summary>Sumber asli</summary><p>${escape(s.name)}</p></details></details></div></article>`,
               )
               .join("")
           : `<div class="master-empty"><p>${hasFilters ? 'Tidak ada materi yang cocok.' : pinned ? 'Belum ada materi disematkan.' : 'Belum ada catatan. Tambahkan materi pertamamu.'}</p>${hasFilters ? '<button type="button" data-reset-filters>Atur ulang filter</button>' : pinned ? '' : '<button type="button" data-upload>Unggah materi</button>'}</div>`);
@@ -168,6 +192,8 @@
           search.value = '';
           type.value = 'all';
           subject.value = '';
+          pinnedOnly = pinned;
+          node.querySelector('.pin-filter')?.setAttribute('aria-pressed', 'false');
           draw();
           search.focus();
         }
@@ -213,6 +239,10 @@
             const item = sources.find((x) => x.id === b.dataset.pinId);
             item.pinned = api.getSource(item.id).pinned;
             draw();
+            if (collectionPage) {
+              const match = [...results.querySelectorAll('[data-source-id]')].find(button => button.dataset.sourceId === item.id);
+              (match?.closest('article').querySelector('.note-actions > summary') || search).focus();
+            }
           });
         }
       };
@@ -728,8 +758,14 @@
     }
     if (view === "pinned") library(true);
     if (view === "notes") {
-      host.querySelector('.master-heading p').textContent = 'Materi, bab, dan catatan belajarmu dalam satu koleksi.';
       host.querySelector('.master-heading').insertAdjacentHTML('beforeend', `<div class="panel-actions">${action('Tambah sumber','sources')}${sources.length ? action('Edit catatan aktif','note-editor') : ''}</div>`);
+      const add = host.querySelector('.master-heading [data-open="sources"]');
+      add.classList.add('primary');
+      const create = document.createElement('button');
+      create.type = 'button';
+      create.textContent = 'Buat catatan';
+      create.onclick = () => openMaterialDialog(create, true);
+      add.before(create);
       library(false, 'Catatan tersimpan').classList.add('workspace-library');
     }
     if (view === "subjects") {
@@ -739,7 +775,7 @@
           ...sources.map((s) => s.subject).filter(Boolean),
         ]),
       ];
-      host.querySelector('.master-heading p').textContent = 'Kelompokkan materi dan lanjutkan belajar per pelajaran.';
+      host.querySelector('.master-heading p').textContent = names.length + ' pelajaran · ' + sources.filter(source => !source.subject).length + ' materi tanpa pelajaran';
       const node = section(
         "Koleksi pelajaran",
         window.OmniHtml.fragment(`<div class="subject-toolbar"><input type="search" class="subject-search" placeholder="Cari mata pelajaran" aria-label="Cari mata pelajaran"><select aria-label="Urutan mata pelajaran" class="subject-sort"><option value="name">Nama A–Z</option><option value="count">Materi terbanyak</option></select><details class="subject-add"><summary>Tambah pelajaran</summary><form><label>Nama mata pelajaran <input name="subject" required maxlength="100" autocomplete="off"></label><button class="primary">Tambah</button></form></details></div><p class="subject-result-count" role="status"></p><div class="subject-items">${names.map((name, i) => {
@@ -760,7 +796,7 @@
             ),
           ];
           s.sources.forEach((x) => {
-            if (x.subject === old) x.subject = name;
+            if (old !== null && x.subject === old) x.subject = name;
           });
         }, () => render(host, view, api));
       }
@@ -783,8 +819,12 @@
           return;
         }
         const b = e.target.closest("[data-delete]");
-        if (b && confirm("Hapus pelajaran ini? Materi tetap disimpan."))
-          change(names[b.dataset.delete], "");
+        if (b) {
+          const name = names[b.dataset.delete];
+          const count = sources.filter(source => source.subject === name).length;
+          if (confirm(`Hapus pelajaran “${name}”? ${count} materi tetap tersimpan di Catatan tanpa pelajaran ini.`))
+            change(name, "");
+        }
       };
       const sortSubjects = () => {
         const query=node.querySelector('.subject-search').value.toLowerCase();
@@ -828,12 +868,32 @@
         return `<span class="${count?'studied':''}" title="${day}: ${count} aktivitas" aria-hidden="true"></span>`;
       }).join('')}</div></div><div class="activity-legend"><span><i aria-hidden="true"></i>Belum tercatat</span><span><i class="studied" aria-hidden="true"></i>Ada aktivitas</span></div><p class="activity-footnote">Riwayat dibatasi 1.000 aktivitas terbaru. Warna menunjukkan aktivitas, bukan tingkat penguasaan.</p>`));
       calendar.classList.add('activity-calendar-panel');
+      const days = new Intl.DateTimeFormat('id-ID', { weekday:'short', timeZone:'Asia/Jakarta' });
+      const week = document.createElement('ol');
+      week.className = 'activity-week';
+      week.setAttribute('aria-label', 'Jumlah aktivitas tujuh hari terakhir');
+      for (let offset = 6; offset >= 0; offset--) {
+        const time = Date.now() - offset * 86400000;
+        const day = document.createElement('li');
+        const total = counts.get(activityDay(time)) || 0;
+        const label = document.createElement('strong');
+        label.textContent = total;
+        day.title = activityDay(time);
+        day.append(days.format(time), label);
+        if (total) day.classList.add('studied');
+        if (!offset) day.setAttribute('aria-current', 'date');
+        week.append(day);
+      }
+      calendar.querySelector('h2').after(week);
       const labels={lesson:'Bab dipelajari',quiz:'Jawaban kuis',review:'Ulangan flashcard',note:'Catatan disimpan',focus:'Sesi fokus selesai'};
       const history = section('Riwayat terbaru', window.OmniHtml.fragment(events.length ? `<ul class="study-history">${events.slice(-20).reverse().map(event=>`<li><div><strong>${escape(labels[event.type]||'Aktivitas belajar')}</strong><p>${escape(event.topic||'Tanpa topik')}</p></div><div><time datetime="${escape(event.day)}">${escape(event.day)}</time><span>${Number(event.points)||0} XP</span></div></li>`).join('')}</ul>` : `<div class="progress-empty"><h3>Mulai dari satu pelajaran</h3><p>Selesaikan bab, jawab kuis, atau ulangi flashcard. Aktivitasmu akan tercatat di sini.</p>${action('Buka materi','notes')}</div>`));
       const activityLayout = document.createElement('div');
       activityLayout.className = 'management-columns';
       activityLayout.append(calendar, history);
       host.append(activityLayout);
+      const year = calendar.querySelector('.activity-calendar-scroll');
+      year.tabIndex = 0;
+      year.scrollLeft = year.scrollWidth;
     }
     if (view === "leaderboard") {
       host.querySelector('.master-heading p').remove();
@@ -841,7 +901,10 @@
       const availability = section('Peringkat bersama belum tersedia', 'Aktivitas dan poin belajarmu tersimpan secara pribadi di perangkat ini.');
       const rankingLayout = document.createElement('div');
       rankingLayout.className = 'management-columns';
-      rankingLayout.append(availability, personal);
+      personal.querySelector('.panel-actions').before(window.OmniHtml.fragment(
+        `<div class="rank-progress"><progress aria-label="Progres XP" max="100" value="${metrics.levelProgress}"></progress>
+        <span>${metrics.nextLevelXp - metrics.xp} XP menuju level ${metrics.level + 1}</span></div>`));
+      rankingLayout.append(personal, availability);
       host.append(rankingLayout);
     }
     if (view === "profile") {
@@ -922,7 +985,8 @@
       profileSettings.append(profileTabs, ...profileSections);
       const profileLayout = document.createElement('div');
       profileLayout.className = 'management-columns profile-layout';
-      profileLayout.append(profileSettings, host.querySelector('.profile-overview'));
+      host.querySelector('.master-heading').insertAdjacentHTML('beforeend', action('Pengaturan belajar', 'settings'));
+      profileLayout.append(host.querySelector('.profile-overview'), profileSettings);
       host.append(profileLayout);
       activateProfileTab(0);
       try {

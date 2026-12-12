@@ -192,19 +192,21 @@
           <h1>${safe(source.lessonTitle || source.journey.title)}</h1>
           <a class="journey-source" href="/dashboard?view=sources" data-view="sources">Lihat sumber</a>
         </div>
-        <p class="journey-progress">${source.completedChapters.length}/${chapters.length} bab ditandai selesai</p>
-        <progress max="${chapters.length}" value="${source.completedChapters.length}" aria-label="Progres bab"></progress>
+        <div class="chapter-meter"><p class="journey-progress">${source.completedChapters.length}/${chapters.length} bab ditandai selesai</p>
+        <progress max="${chapters.length}" value="${source.completedChapters.length}" aria-label="Progres bab"></progress></div>
       </header>
       <div class="journey-workspace">
         <details class="journey-outline" ${matchMedia('(max-width: 900px)').matches ? '' : 'open'}>
           <summary>Bab ${chapterIndex + 1} dari ${chapters.length}</summary>
           <nav aria-label="Bab pembelajaran">
-            ${chapters.map((c, i) => `<button type="button" data-chapter="${safe(c.id)}" ${c.id === chapter.id ? 'class="active" aria-current="step"' : ''}>${source.completedChapters.includes(c.id) ? '✓' : i + 1} ${safe(c.title)}</button>`).join('')}
+            <h2>Daftar bab</h2>
+            ${chapters.map((c, i) => `<button type="button" data-chapter="${safe(c.id)}" ${c.id === chapter.id ? 'class="active" aria-current="step"' : ''}><span>${source.completedChapters.includes(c.id) ? '✓' : i + 1}</span> ${safe(c.title)}</button>`).join('')}
           </nav>
         </details>
         <article>
+          <div class="chapter-kicker">Bab ${chapterIndex + 1} dari ${chapters.length}</div>
           <h2 tabindex="-1">${safe(chapter.title)}</h2>
-          <p>${safe(chapter.objective)}</p>
+          ${chapter.objective ? `<p class="chapter-objective">${safe(chapter.objective)}</p>` : ''}
           <div class="md-rendered">${renderMarkdownToSafeHtml(chapter.explanation)}</div>
           ${chapter.example ? `<h3>Contoh</h3><div class="md-rendered">${renderMarkdownToSafeHtml(chapter.example)}</div>` : ''}
           ${chapter.formula ? `<div class="md-rendered">${renderMarkdownToSafeHtml(chapter.formula)}</div>` : ''}
@@ -212,10 +214,10 @@
           ${chapter.recap ? `<h3>Rangkuman bab</h3><div class="md-rendered">${renderMarkdownToSafeHtml(chapter.recap)}</div>` : ''}
           <div class="panel-actions"><button data-edit-chapter>Edit bab</button>${source.journeyOriginal ? '<button data-original-journey>Lihat versi AI asli</button>' : ''}</div>
           ${exercise}
-          <div class="panel-actions">
-            <button data-complete>✓ Tandai sudah dipelajari</button>
+          <div class="panel-actions chapter-actions">
+            <button data-complete aria-pressed="${source.completedChapters.includes(chapter.id)}">✓ Tandai sudah dipelajari</button>
             <button data-ask-chapter>Tanya tutor tentang bab ini</button>
-            <button data-next-chapter ${chapterIndex === chapters.length - 1 ? 'disabled' : ''}>Bab berikutnya →</button>
+            <button class="primary" data-next-chapter ${chapterIndex === chapters.length - 1 ? 'disabled' : ''}>Bab berikutnya →</button>
           </div>
           <p>Penanda selesai mencatat aktivitasmu; bukan penilaian otomatis atas penguasaan materi.</p>
         </article>
@@ -225,6 +227,15 @@
     tools.setAttribute('aria-label', 'Alat belajar');
     tools.innerHTML = '<h2>Alat belajar</h2><button data-open="summary">Ringkas dengan AI</button><button data-open="note-editor">Buat catatan</button><button data-open="cards">Buat flashcard</button><button data-open="quiz">Latihan soal</button><button data-open="chat">Tanya AI</button>';
     panel.querySelector('.journey-workspace').append(tools);
+    window.OmniStudyShell.bindDisclosure(panel.querySelector('.journey-outline'));
+    const answerBox = panel.querySelector('.chapter-practice textarea');
+    if (answerBox) {
+      const jump = document.createElement('button');
+      jump.type = 'button';
+      jump.textContent = 'Ke latihan ↓';
+      jump.onclick = () => answerBox.focus();
+      panel.querySelector('.chapter-kicker').append(jump);
+    }
     const title = panel.querySelector('h1');
     if (source.meta?.origin?.startsWith('tutor-')) {
       const origin = document.createElement('p');
@@ -299,6 +310,7 @@
       });
       api.persist();
       renderJourney(panel, api);
+      panel.querySelector('[data-complete]').focus();
     };
     panel.querySelector('[data-ask-chapter]').onclick = () => {
       source.activeChapter = chapter.id;

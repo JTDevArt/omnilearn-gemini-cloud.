@@ -1222,7 +1222,7 @@
       } catch {}
       window.OmniWorkbench.installNotes(panel, {
         value,
-        sourceName: source?.name || 'Catatan bebas',
+        sourceName: source ? lessonTitle(source) : 'Catatan bebas',
         storageLabel: durableAvailable
           ? 'Tersimpan di browser perangkat ini.'
           : 'Tersimpan sementara di tab ini.',
@@ -1412,11 +1412,15 @@
     const formats =
       capabilities?.extensions?.join(', ').toUpperCase() ||
       'PDF, DOCX, PPTX, XLSX, TXT, PNG, JPEG, MP3, M4A, WAV, WEBM, MP4';
-    panel.innerHTML = window.OmniHtml.sanitize(`<h1>Pengaturan sesi</h1><p>Sumber, catatan, dan riwayat tersimpan di browser ini. Buka Akun & cloud untuk sinkronisasi jika penyedianya sudah dikonfigurasi.</p><div class="panel-actions"><button data-theme-setting>Ganti tema</button><button data-delete-session>Hapus data perangkat</button></div><h3>Privasi dan AI</h3><p>Materi dikirim ke Gemini saat diproses. Periksa fakta penting dan gunakan materi yang boleh dibagikan kepada penyedia AI.</p><h3>Format yang tersedia</h3><p>Upload ${formats} hingga ${formatFileSize(window.OmniCapabilities?.maxFileBytes || 15 * 1024 * 1024)}. Caption otomatis memerlukan izin resmi YouTube; transkrip manual dan SRT/VTT tetap tersedia.</p>`);
+    panel.innerHTML = window.OmniHtml.sanitize(`<header class="master-heading"><div><h1>Pengaturan sesi</h1><p>Sesuaikan tampilan dan cara tutor membantumu.</p></div><button data-open="profile">Profil pelajar</button></header>
+      <div class="preferences-layout"><aside><h2>Privasi dan AI</h2><p>Materi dikirim ke Gemini saat diproses. Periksa fakta penting dan gunakan materi yang boleh dibagikan kepada penyedia AI.</p><h3>Format yang tersedia</h3><p>Upload ${formats} hingga ${formatFileSize(window.OmniCapabilities?.maxFileBytes || 15 * 1024 * 1024)}. Caption otomatis memerlukan izin resmi YouTube. Transkrip manual dan SRT/VTT tetap tersedia.</p>
+      <h3>Data perangkat</h3><p>Sumber, catatan, dan riwayat tersimpan di browser ini.</p>
+      <div class="panel-actions"><button data-open="account">Akun &amp; cloud</button><button data-delete-session>Hapus data perangkat</button></div></aside></div>`);
     const form = document.createElement('form');
     form.className = 'profile-form';
-    form.innerHTML = window.OmniHtml.sanitize(`<h2>Preferensi belajar (opsional)</h2><p>Disimpan di perangkat; bukan akun atau profil psikologis.</p><label>Nama panggilan<input name="learnerName" maxlength="50" value="${html(profile.name || '')}"></label><label>Jenjang pendidikan<input name="education" maxlength="100" value="${html(profile.education || '')}"></label><label>Mata pelajaran<input name="subject" maxlength="100" value="${html(profile.subject || '')}"></label><label>Target belajar<input name="goal" maxlength="200" value="${html(profile.goal || '')}"></label><label>Mode tutor<select name="teachingMode">${teaching.innerHTML}</select></label><label>Tema<select name="theme" data-theme-select><option value="system">Ikuti sistem</option><option value="light">Terang</option><option value="dark">Gelap</option></select></label><button class="primary">Simpan preferensi</button><p role="status" data-profile-status></p>`);
-    panel.prepend(form);
+    form.innerHTML = window.OmniHtml.sanitize(`<h2>Preferensi belajar</h2><p>Semua kolom opsional dan disimpan di perangkat ini.</p><label>Nama panggilan<input name="learnerName" maxlength="50" value="${html(profile.name || '')}"></label><label>Jenjang pendidikan<input name="education" maxlength="100" value="${html(profile.education || '')}"></label><label>Mata pelajaran<input name="subject" maxlength="100" value="${html(profile.subject || '')}"></label><label>Target belajar<input name="goal" maxlength="200" value="${html(profile.goal || '')}"></label><label>Mode tutor<select name="teachingMode">${teaching.innerHTML}</select></label><label>Tema<select name="theme" data-theme-select><option value="system">Ikuti sistem</option><option value="light">Terang</option><option value="dark">Gelap</option></select></label><button class="primary">Simpan preferensi</button><p role="status" data-profile-status></p>`);
+    panel.querySelector('.preferences-layout').prepend(form);
+    form.querySelector('[name=theme]').closest('label').after(window.OmniHtml.fragment('<button type="button" data-theme-setting>Ganti tema</button>'));
     form.elements.teachingMode.value = profile.teachingMode || 'standard';
     form.elements.theme.value = window.OmniTheme?.getPreference() || 'system';
     form.onsubmit = async (event) => {
@@ -1452,7 +1456,20 @@
     disposePodcast();
     const source = sources.find(s => s.id === materialId);
     panel.innerHTML =
-      '<h1>Dengarkan catatanmu</h1><p>Buat audio yang bisa diputar dan diunduh. Maksimal 6.000 karakter per proses.</p><textarea id="spokenText" aria-label="Teks yang dibacakan" placeholder="Tempel catatan atau ambil hasil AI terakhir…"></textarea><div class="panel-actions"><button data-spoken-last>Ambil hasil AI</button><button data-generate-audio>Buat audio</button><button data-speak>▶ Baca di perangkat</button><button data-pause>Jeda / lanjut</button><button data-stop>Berhenti</button></div><audio controls data-generated-audio hidden></audio><a data-audio-download hidden>Unduh audio WAV</a><p id="speechStatus" role="status"></p>';
+      `<header class="master-heading"><div><h1>Dengarkan catatanmu</h1><p class="podcast-topic"></p></div></header>
+      <div class="podcast-layout">
+        <section><div class="script-heading"><h2>Naskah podcast</h2><button data-spoken-last>Ambil hasil AI</button></div>
+          <textarea id="spokenText" aria-label="Teks yang dibacakan" placeholder="Tempel catatan atau ambil hasil AI terakhir…"></textarea>
+          <p class="script-length"></p>
+        </section>
+        <aside><h2>Audio dari naskah</h2><p>Buat rekaman suara yang bisa kamu unduh.</p>
+          <button class="primary" data-generate-audio>Buat audio</button>
+          <audio controls data-generated-audio hidden></audio><a data-audio-download hidden>Unduh audio WAV</a>
+          <h3>Pratinjau suara</h3><div class="panel-actions"><button data-speak>▶ Baca di perangkat</button><button data-pause>Jeda / lanjut</button><button data-stop>Berhenti</button></div>
+          <p id="speechStatus" role="status"></p>
+        </aside>
+      </div>`;
+    panel.querySelector('.podcast-topic').textContent = source ? lessonTitle(source) : 'Naskah bebas';
     const audio = panel.querySelector('[data-generated-audio]');
     const download = panel.querySelector('[data-audio-download]');
     let audioUrl;
@@ -1508,7 +1525,12 @@
     const spoken = panel.querySelector('#spokenText');
     spoken.maxLength = 6000;
     spoken.value = source?.podcastText ?? (source?.notes || lastOutput || source?.text || profile.freePodcastText || '').slice(0,6000);
-    spoken.oninput = () => { if (source) source.podcastText = spoken.value; else profile.freePodcastText = spoken.value; persist(); };
+    const length = panel.querySelector('.script-length');
+    const showLength = () => {
+      length.textContent = spoken.value.length.toLocaleString('id-ID') + ' / 6.000 karakter';
+    };
+    showLength();
+    spoken.oninput = () => { showLength(); if (source) source.podcastText = spoken.value; else profile.freePodcastText = spoken.value; persist(); };
     if (!('speechSynthesis' in window)) {
       panel.querySelector('#speechStatus').textContent =
         'Text-to-speech tidak tersedia di browser ini.';

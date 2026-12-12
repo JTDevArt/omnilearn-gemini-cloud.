@@ -40,7 +40,7 @@
     panel.replaceChildren();
     const root = element('section', 'omni-notebook');
     const heading = element('div', 'omni-wb-heading');
-    heading.append(element('span', 'handwriting', 'tulis dengan bahasamu sendiri'), element('h1', '', 'Catatan belajarmu'), element('p', '', options.sourceName || 'Catatan bebas · tersimpan di sesi tab ini'));
+    heading.append(element('h1', '', 'Catatan belajarmu'), element('p', '', options.sourceName || 'Catatan bebas · tersimpan di sesi tab ini'));
     const toolbar = element('div', 'omni-note-toolbar');
     toolbar.setAttribute('role', 'toolbar'); toolbar.setAttribute('aria-label', 'Format catatan');
     const editor = element('textarea', 'omni-note-editor');
@@ -144,7 +144,14 @@
     const previewPane = element('div', 'omni-note-pane'); previewPane.append(element('span', 'omni-wb-label', 'Pratinjau'), preview);
     layout.append(editorPane, previewPane);
     const footer = element('div', 'omni-note-footer'); footer.append(status, count);
-    root.append(heading, toolbar, layout, actions, footer); panel.append(root);
+    const previewToggle = button('Pratinjau', () => {
+      const reading = root.classList.toggle('reading-note');
+      previewToggle.textContent = reading ? 'Kembali menulis' : 'Pratinjau';
+      if (!reading) editor.focus();
+    });
+    previewToggle.classList.add('note-preview-toggle');
+    heading.append(previewToggle);
+    root.append(heading, toolbar, layout, footer, actions); panel.append(root);
     editor.addEventListener('input', commit);
     editor.addEventListener('keydown', event => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
@@ -223,6 +230,8 @@
     const message = element('p', 'omni-note-status'); message.setAttribute('role','status');
     const stage = element('div', 'omni-card-stage');
     const progress = element('p', 'omni-card-progress');
+    const position = element('progress','deck-position');
+    position.setAttribute('aria-label', 'Posisi kartu');
     const cardArea = element('div', 'omni-review-card');
     cardArea.setAttribute('role', 'button'); cardArea.setAttribute('tabindex', '0'); cardArea.setAttribute('aria-label', 'Balik flashcard');
     const inner = element('div', 'omni-review-card-inner');
@@ -259,6 +268,8 @@
         message.textContent = cards.length ? 'Selesai untuk sesi ini. Latih semua kartu atau kembali saat jadwal berikutnya.' : 'Belum ada kartu. Tambahkan kartu atau buat dari materi dengan AI.';
         return;
       }
+      position.max = order.length;
+      position.value = cursor + 1;
       progress.textContent = `${cursor + 1} / ${order.length} kartu${dueOnly ? ' jatuh tempo' : ''} · ${statusText(reviews[keyFor(card)])}`;
       render(front,card.front); render(back,card.back);
       front.setAttribute('aria-hidden','false'); back.setAttribute('aria-hidden','true');
@@ -342,7 +353,7 @@
         if (navigator.share) { try {await navigator.share({title:'Flashcard OmniLearn',text});return;}catch(error){if(error.name==='AbortError')return;} }
         download(text,'omnilearn-flashcards.md','text/markdown;charset=utf-8');
       }));
-    stage.append(progress,cardArea,navigation,assessments);
+    stage.append(progress,position,cardArea,navigation,assessments);
     management.append(statistics,controls,formHost);
     root.append(stage,message,management);host.append(root);
     cardArea.addEventListener('click',event=>{if(!event.target.closest('a'))flipCard();});

@@ -325,11 +325,16 @@ export function renderExams(host, api) {
   const overview = el('div');overview.className = 'exam-overview';
   const bankArea = el('section');bankArea.className = 'exam-bank-area';
   bankArea.append(el('h2', 'Bank soal'));
+  bankArea.tabIndex = -1;
   const bankTools = el('div');bankTools.className = 'exam-bank-tools';
   bankArea.append(bankTools);
   content.append(overview, bankArea);
   const attempts=el('section');attempts.className='exam-history';
   attempts.append(el('h2','Percobaan tersimpan'));
+  const runningCount = source.exams.filter(attempt => attempt.status === 'running').length;
+  if (source.exams.length) {
+    attempts.append(el('p', runningCount + ' berjalan · ' + (source.exams.length - runningCount) + ' selesai'));
+  }
   if (!source.exams.length) attempts.append(el('p','Ujian dan hasil untuk materi ini akan muncul di sini.'));
   const entries = [...source.exams].reverse();
   for (const attempt of [...entries.filter(item => item.status === 'running'), ...entries.filter(item => item.status !== 'running')]) {
@@ -397,7 +402,10 @@ export function renderExams(host, api) {
   };
   editor.addEventListener('input', currentBank);
   currentBank();
-  selection.append(el('h2','Atur latihan'),sourceLabel,fields,mixFields,draftCount);
+  const setup = el('header');
+  setup.className = 'exam-setup';
+  setup.append(el('h2','Atur latihan'),button('Ke bank soal ↓', () => bankArea.focus()));
+  selection.append(setup,sourceLabel,fields,mixFields,draftCount);
   overview.append(selection,attempts);
   const advanced = el('details');
   advanced.className = 'exam-author';
