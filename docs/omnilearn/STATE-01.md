@@ -1,10 +1,10 @@
 # Account 01 | Product Design & Motion
 
 - Branch: `feat/omnilearn-product-design`
-- Last verified product commit: `f707209d5a206e3bca7c4829fd5d567fc07d9c23`
-- Previous checkpoint: `2ad6e3100c6dcc3308f732b580e5d31a3bb72f41` (01.4 product `01dae4b`, matched origin at resume).
+- Last verified product commit: `31dc1655879f7fcf8cf7dbb4ac4ebcb80a48199c`
+- Previous checkpoint: `22323baeedd8a2300d52140610e7a3eee74324d4` (01.5 product `f707209`, matched origin at resume).
 - Context contract, master PRD and four initial checkpoints: `6f791fe`. Use `docs/omnilearn/PRD.md`.
-- Status: 01.5 implemented and locally verified on 2026-12-12 UTC. No merge or deployment. Owner visual acceptance remains open.
+- Status: 01.6 Chromium QA complete 2026-12-12 UTC. Cross-browser and owner acceptance pending. No merge or deployment.
 
 ## Completed
 - 01.1: design tokens, responsive shell/sidebar/header, themes and accessibility. Reported 210/210 tests, build, 98 layout checks, 13 destinations. Commit 3bde959.
@@ -12,6 +12,12 @@
 - 01.3: topic library with chapter progress, pin filtering and note creation, safe subject management, responsive chapter and tool navigation, practice shortcut and mobile Markdown preview. Reorganized exams, activity, private progress, updates, profile, settings, tutor, flashcards, mindmaps and podcast. Shared ranking remains unavailable. No new service or dependency.
 - 01.4: public landing only. Floating navigation, Indonesian headline and CTA, illustrated landscape, sample biology flashcard and themed 16:9 Dashboard posters. Authenticated Home unchanged.
 - 01.5: 25-second product film with original instrumental score, 16:9 poster, user-initiated player, Indonesian captions and transcript. Preserved Home, themed preview, direct MP4 fallback and separate legacy link.
+
+## 01.6 observed verification
+- Corrected accessible names, keyboard scrolling, hidden flashcard link focus and dark contrast in `public/landing.html`, `dashboard-shell.js`, `workbench.js` and `workbench.css`. No redesign.
+- Skills by phase — Playwright CLI and Replica Test for interactions, Replica Diff for visual comparison, Ponytail for fixes, Verify and Stop for acceptance, Caveman for report.
+- Build, 210/210 unit tests, 30/30 browser flows and 3/3 focused checks passed. Rechecked 11 study flows after final fix. 104 Chromium axe/layout checks clean. Ten poster PNGs matched 01.5. Reused 01.3 responsive evidence.
+- ZIP-tested `/workspace/omnilearn-step-01.6.zip`. Commands and limitations in [handoff](HANDOFF-01-03.md). Firefox/WebKit downloads blocked by 403. Local service errors 500/429 remain separate from UI results.
 
 ## 01.5 decisions and observed verification
 - Changed `public/landing.{html,css,js}` and `public/assets/omnilearn-film.{mp4,webp,vtt}`. Skills by phase — `frontend-design` for composition and motion, `playwright-cli` for verification, `caveman` for handoff.
@@ -50,4 +56,4 @@
 - Live Gemini unverified (no authorized server-side key in test environment). Account 02 owns provider acceptance. Submission, error handling, draft recovery and synthetic microphone tests reported passing; no live-provider claim.
 
 ## Next
-01.6 only after authorization. Follow PRD responsive and regression QA scope. Include player behavior and the Account 03 harness notes above.
+Account 03 to continue from [QA handoff](HANDOFF-01-03.md). Account 01 stopped after 01.6.
