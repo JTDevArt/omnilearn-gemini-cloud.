@@ -1,3 +1,13 @@
+# Account 02 | 02.5 provider reliability · 2026-12-12
+
+Resumed f56e3743c524d68ba6e5bcc5126b064ff108110a on feat/omnilearn-learning-engine. Implementation 0036a86941f5004ec36fe2b35c73eeefd4e75851. Live acceptance blocked.
+
+- F4 fixed for local startup. Profile checks no-store account status before requesting a session. Cookie presence is a hint only. Identity verification stays server-side. Chromium in local mode saw two successful status reads, no /me call or page error.
+- Missing Gemini configuration is a setup error. Local AI admission uses AI_RATE_LIMIT. On a disposable local server 80 empty chat requests returned 400, then request 81 returned 429 with Retry-After 900. No upstream call. The earlier 01.6 report has no endpoint or request ID, so its origin remains unknown. Correlate route, stage, code and retry window before attributing future incidents.
+- node --test tests/{readiness,provider-*,ai-*,cloud-account,google-oauth}.test.mjs passed 78 tests. Intercepted SDK calls covered single-attempt credential, permission and quota failures, bounded fallback on transient failures, cancellation and timeout. Text, multimodal and speech use configured Gemini routes. No live quota consumed.
+- GEMINI_API_KEY, FIREBASE_PROJECT_ID and FIREBASE_WEB_API_KEY unavailable. Verify live OCR, generation, speech, verified accounts A/B and sync on approved staging before release. See integration handoff for QA and security.
+
+
 # Account 02 | Step 02.4 · Chapter-specific learning tools
 
 - Branch `feat/omnilearn-learning-engine`. 2026-12-12. Resumed clean at local and remote `c8cadc89cf02e70b20db027dad28e8b27520ad9f`. Implementation `26a9cc6ea9716c451ecc52b56aac7f136d38961b`.
