@@ -29,13 +29,27 @@ export function bindHomeDrop(form, onFiles) {
   });
 }
 
-export function mountHomeFiles(form, uploads, capabilities = {}) {
+export async function mountHomeFiles(form, uploads, capabilities = {}) {
   const picker = form.querySelector('#homeFilePicker');
   const browse = form.querySelector('[data-home-picker]');
   const confirm = form.querySelector('[data-confirm-files]');
   const list = form.querySelector('.home-staged-files');
   const status = form.querySelector('[data-file-status]');
-  const selected = [];
+  const library = window.OmniLocalLibrary;
+  let restored;
+  try {
+    restored = await library.homeAttachments(sessionId);
+  } catch {
+    status.textContent = 'Penyimpanan lampiran tidak tersedia. Jangan muat ulang sebelum mengunggah.';
+  }
+  const selected = restored?.files || [];
+  let needsChoice = Boolean(restored?.needsChoice);
+  const chooseMessage = 'Pilih materi untuk tutor atau pilih Tanya umum tanpa lampiran.';
+  function remember() {
+    library.homeAttachments(sessionId, {files: selected.slice(), needsChoice}).catch(() => {
+      status.textContent = 'Lampiran belum tersimpan. Jangan muat ulang sebelum mengunggah.';
+    });
+  }
   let pending = false;
   if (capabilities.extensions?.length) picker.accept = capabilities.extensions.join(',');
   const limit = capabilities.maxFilesPerQueue || 5;
@@ -56,6 +70,7 @@ export function mountHomeFiles(form, uploads, capabilities = {}) {
     remove.onclick = () => {
       const index = selected.indexOf(file);
       selected.splice(index, 1);
+      remember();
       draw();
       (list.children[index]?.querySelector('button') || list.lastElementChild?.querySelector('button') || browse).focus();
       status.classList.remove('file-error');
@@ -119,6 +134,7 @@ export function mountHomeFiles(form, uploads, capabilities = {}) {
         added += 1;
       }
     }
+    if (added) remember();
     draw();
     status.classList.toggle('file-error', errors.length > 0);
     status.textContent = [added ? `${added} file siap diunggah.` : '', ...errors].filter(Boolean).join(' ');
@@ -136,13 +152,16 @@ export function mountHomeFiles(form, uploads, capabilities = {}) {
     status.classList.remove('file-error');
     status.textContent = 'Memproses file di antrean unggahan…';
     try {
-      const queued = await uploads.enqueue(selected);
-      for (const file of queued) {
-        const index = selected.indexOf(file);
-        if (index !== -1) selected.splice(index, 1);
-      }
-      status.textContent = queued.length
-        ? 'Periksa hasil unggahan di antrean. Pilih materi yang tersimpan untuk dipakai di tutor.'
+      const queued = await uploads.enqueue(selected, accepted => {
+        for (const file of accepted) {
+          const index = selected.indexOf(file);
+          if (index !== -1) selected.splice(index, 1);
+        }
+        needsChoice = true;
+        remember();
+      });
+      status.textContent = queued.length && !selected.length
+        ? chooseMessage
         : 'File masih siap diunggah. Periksa pesan antrean.';
     } catch {
       status.classList.add('file-error');
@@ -155,4 +174,25 @@ export function mountHomeFiles(form, uploads, capabilities = {}) {
   };
   bindHomeDrop(form, stage);
   draw();
+  if (selected.length) status.textContent = 'Lampiran dipulihkan. Unggah atau lepas sebelum mengirim.';
+  else if (needsChoice) status.textContent = chooseMessage;
+  return {
+    choose() {
+      if (!needsChoice || pending) return;
+      needsChoice = false;
+      remember();
+      status.textContent = '';
+    },
+    canSend() {
+      if (pending || selected.length) {
+        status.textContent = pending ? 'Tunggu unggahan selesai.' : 'Unggah atau lepas lampiran sebelum mengirim.';
+        confirm.focus();
+        return false;
+      }
+      if (!needsChoice) return true;
+      status.textContent = chooseMessage;
+      form.querySelector('[data-choose-source]').focus();
+      return false;
+    },
+  };
 }

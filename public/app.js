@@ -52,6 +52,7 @@ let materialName = '';
 let materialId = '';
 let materialMeta = null;
 let chatHistory = [];
+let restoredChatScope;
 let lastOutput = '';
 let lastOutputHtml = '';
 let activeTab = 'chat';
@@ -240,7 +241,7 @@ function addMessage(role, text, extra = '') {
   return el;
 }
 
-function attachChatMaterialAction(messageNode, question, answer) {
+function attachChatMaterialAction(messageNode, question, answer, chapterId) {
   if (!question?.trim() || !answer?.trim()) return;
   const button = document.createElement('button');
   button.type = 'button';
@@ -250,11 +251,16 @@ function attachChatMaterialAction(messageNode, question, answer) {
     const product = window.OmniProduct;
     if (!product || busy || uploadInFlight) return;
     const context = product.chatRequestContext();
+    // Bind the derivative to the turn that was clicked, even after switching chapters.
+    context.chapterId = chapterId;
+    const chapter = context.materialId && chapterId
+      ? product.getSource(context.materialId)?.journey?.chapters?.find(c => c.id === chapterId)
+      : null;
     button.disabled = true;
     try {
       const {openChatMaterial} = await import('./chat-material.js');
       await openChatMaterial({
-        trigger: button, question, answer, context,
+        trigger: button, question, answer, context, chapterTitle: chapter?.title,
         async generate(tutorConversation, externalSignal) {
           const {scope, material, materialId, materialName, sourceVersion, sourcePartial, acceptPartial} = context;
           if (scope === 'document' && !material.trim()) {
@@ -289,7 +295,7 @@ function renderChatHistory(history) {
     const node = addMessage(message.role, message.content);
     if (message.role === 'user') question = message.content;
     else {
-      attachChatMaterialAction(node, question, message.content);
+      attachChatMaterialAction(node, question, message.content, message.chapterId);
       question = '';
     }
   }
@@ -304,7 +310,8 @@ function saveSessionState() {
         materialText,
         materialName,
         materialId,
-        materialMeta
+        materialMeta,
+        chatScope: window.OmniProduct?.getChatScope()
       }));
     } else {
       sessionStorage.removeItem(SESSION_MATERIAL_KEY);
@@ -376,6 +383,7 @@ function restoreSessionState() {
       materialName = savedMaterial.materialName;
       materialId = savedMaterial.materialId || '';
       materialMeta = savedMaterial.materialMeta || null;
+      restoredChatScope = savedMaterial.chatScope;
       renderMaterialBadgeAndSidebar();
     }
   } catch (_) {}
@@ -667,7 +675,13 @@ async function sendChat(event) {
   const product = window.OmniProduct;
   const context = product?.chatRequestContext() || {history: chatHistory.slice(-24), material: materialText, materialId, materialName};
   const request = {...context, message, outputLanguage: $('outputLanguage')?.value || 'auto'};
-  if (chatRetry?.version === capturedVersion && chatRetry.message === message) {
+  if (chatRetry?.version === capturedVersion && chatRetry.message === message &&
+      chatRetry.chapterId === context.chapterId) {
+    if (chatRetry.retryAt > Date.now()) {
+      chatFeedback.textContent = 'Tunggu hingga ' + new Date(chatRetry.retryAt).toLocaleTimeString('id-ID') + ' sebelum mencoba lagi.';
+      activeStudyAbortController = null;
+      return;
+    }
     chatRetry.question.remove();
     chatRetry.answer.remove();
   }
@@ -677,21 +691,22 @@ async function sendChat(event) {
   chatMessages.querySelectorAll('.ai-error').forEach(node => node.remove());
   const question = addMessage('user', message);
   const pending = addMessage('assistant', 'Menyiapkan jawaban…', 'pending');
-  chatRetry = {message, version: capturedVersion, question, answer: pending};
+  chatRetry = {message, version: capturedVersion, chapterId: context.chapterId, question, answer: pending};
   setBusy(true);
   chatFeedback.textContent = '';
   try {
     const data = await askAI(request, abortController.signal, message => { pending.textContent = message; });
     const answer = data.answer;
-    if (abortController.signal.aborted || capturedVersion !== materialVersion) return;
+    if (capturedVersion !== materialVersion) return;
+    abortController.signal.throwIfAborted();
     pending.classList.remove('pending');
     setRenderedContent(pending, 'assistant', answer);
     lastOutput = answer;
     lastOutputHtml = pending.innerHTML;
-    attachChatMaterialAction(pending, message, answer);
+    attachChatMaterialAction(pending, message, answer, context.chapterId);
     chatRetry = null;
     if (product) {
-      product.commitChatExchange(message, answer);
+      product.commitChatExchange(message, answer, context.chapterId);
       product.clearDeferredTask('/api/chat', request);
     }
     else {
@@ -710,6 +725,7 @@ async function sendChat(event) {
       $('retryChat').hidden = false; return;
     }
     $('retryChat').hidden = false;
+    chatRetry.retryAt = error.retryAt;
     product?.deferTask('/api/chat',request,error);
     if (!chatInput.value) chatInput.value = message;
     window.OmniAIResponse.render(pending, error, {onScope: scope => {
@@ -722,10 +738,12 @@ async function sendChat(event) {
     chatFeedback.textContent = '';
     if (/secret|API key|backend/i.test(error.message)) setStatus('error', 'Perlu pemeriksaan');
   } finally {
-    if (activeStudyAbortController === abortController) activeStudyAbortController = null;
-    setBusy(false);
-    $('cancelChat').hidden = true;
-    chatInput.focus();
+    if (activeStudyAbortController === abortController) {
+      activeStudyAbortController = null;
+      setBusy(false);
+      $('cancelChat').hidden = true;
+      if (!$('homeQuestion')) chatInput.focus();
+    }
   }
 }
 
@@ -1779,6 +1797,15 @@ let chatRetry = null;
 $('cancelChat').onclick = () => { activeStudyAbortController?.abort(); };
 $('retryChat').onclick = () => {
   if (!chatRetry || chatRetry.version !== materialVersion || busy) return;
+  if (chatRetry.chapterId !== window.OmniProduct?.chatRequestContext().chapterId) {
+    chatFeedback.textContent = 'Bab berubah. Kembali ke bab sebelumnya untuk mencoba lagi.';
+    return;
+  }
+  const home = $('homeQuestion');
+  if (home && home.value.trim() === chatRetry.message) {
+    home.form.requestSubmit();
+    return;
+  }
   chatInput.value = chatRetry.message; void sendChat();
 };
 chatInput.addEventListener('input', () => {
@@ -1792,6 +1819,8 @@ $('clearChat').addEventListener('click', async () => {
   if (uploadInFlight) return;
   if (window.OmniProduct?.clearVisibleChat) {
     cancelActiveStudyRequest(); materialVersion++; setBusy(false);
+    chatRetry = null;
+    $('retryChat').hidden = $('cancelChat').hidden = true;
     window.OmniProduct.clearVisibleChat();
     chatFeedback.textContent = 'Percakapan ini dihapus. Materi tetap tersimpan.';
     return;

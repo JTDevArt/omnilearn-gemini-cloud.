@@ -583,6 +583,7 @@
       if (scope === 'document' && !sources.some(s => s.id === materialId)) return false;
       capture();
       chatScope = scope;
+      saveSessionState();
       cancelActiveStudyRequest(); materialVersion++;
       $('retryChat').hidden = true;
       renderChatHistory(scope === 'general' ? freeChat : chatHistory);
@@ -603,11 +604,12 @@
         material: source?.text || '', materialId: source?.id || '',
         materialName: source ? lessonTitle(source) : '',
         ...(source ? sourceRequest() : {sourceVersion: undefined, sourcePartial: false, acceptPartial: false}),
+        chapterId: source ? lessonChapter(source)?.id : undefined,
         learningContext: source ? window.OmniProduct.context() : {chapter:null},
       };
     },
-    commitChatExchange(message, answer) {
-      const exchange = [{role:'user',content:message},{role:'assistant',content:answer}];
+    commitChatExchange(message, answer, chapterId) {
+      const exchange = [{role:'user',content:message},{role:'assistant',content:answer,chapterId}];
       if (window.OmniProduct.getChatScope() === 'general') {
         freeChat = [...freeChat, ...exchange].slice(-24);
         if (!materialText.trim()) { chatHistory = freeChat; saveSessionState(); }
@@ -691,6 +693,7 @@
       }
     },
     async retryTask(id) {
+      if (busy || uploadInFlight) return;
       const task = pendingTasks.find((task) => task.id === id);
       if (!task) return;
       if (task.retryAt > Date.now())
@@ -703,7 +706,12 @@
         throw new Error(
           'Versi sumber berubah. Pulihkan versi yang sesuai atau buat permintaan baru.'
         );
-      if (source) selectSource(source.id);
+      if (source) {
+        if (task.body.chapterId && !source.journey?.chapters?.some(c => c.id === task.body.chapterId))
+          throw new Error('Bab berubah. Buka kembali materi dan buat pertanyaan baru.');
+        if (!selectSource(source.id)) return;
+        if (task.body.chapterId) source.activeChapter = task.body.chapterId;
+      }
       else {
         capture();
         materialText = '';
@@ -726,13 +734,12 @@
       if (task.body.count)
         $(task.body.task === 'cards' ? 'cardsCount' : 'quizCount').value =
           task.body.count;
-      pendingTasks = pendingTasks.filter((t) => t.id !== id);
-      persist();
       chatInput.value = task.body.message || task.body.topic || '';
       if (task.route === '/api/chat') {
         navigate('chat');
-        await sendChat();
+        if (await sendChat() && pendingTasks.includes(task)) window.OmniProduct.removeTask(id);
       } else {
+        window.OmniProduct.removeTask(id);
         navigate(task.body.task);
       }
     },
@@ -769,6 +776,7 @@
           origin: original ? 'tutor-source' : 'tutor-general',
           ...(original ? {
             parentSourceId: original.id, parentSourceVersion: original.version,
+            parentChapterId: context.chapterId,
             partialRead: Boolean(original.meta?.partialRead || original.meta?.truncated),
           } : {}),
         },
@@ -922,11 +930,9 @@
     },
     context() {
       const source = sources.find((s) => s.id === materialId);
-      const chapter = source?.journey?.chapters?.find(
-        (c) => c.id === source.activeChapter
-      );
+      const chapter = lessonChapter(source);
       return {
-        profile,
+        profile: {education: profile.education, subject: profile.subject, goal: profile.goal},
         chapter: chapter
           ? { title: chapter.title, explanation: chapter.explanation }
           : null,
@@ -944,6 +950,8 @@
     }
     chatScope = 'document';
     const previous = sources.find((s) => s.id === materialId);
+    if (chatRetry && chatInput.value === chatRetry.message) chatInput.value = '';
+    chatRetry = null;
     if (previous && previous.id !== source.id)
       previous.chat = chatHistory.slice(-24);
     cancelActiveStudyRequest();
@@ -2267,7 +2275,10 @@
   if (window.OmniAccounts) accountReady();
   else window.addEventListener('load', accountReady, { once: true });
   const restoredSource = sources.find((source) => source.id === materialId);
-  if (restoredSource) selectSource(restoredSource.id, true);
+  if (restoredSource) {
+    selectSource(restoredSource.id, true);
+    if (restoredChatScope === 'general') window.OmniProduct.setChatScope('general');
+  }
   else if (!materialText && freeChat.length) {
     chatHistory = freeChat;
     renderChatHistory(freeChat);

@@ -312,12 +312,18 @@
       renderJourney(panel, api);
       panel.querySelector('[data-complete]').focus();
     };
-    panel.querySelector('[data-ask-chapter]').onclick = () => {
+    function askChapter(prefill) {
+      if (api.getCurrentSource() !== source || !api.setChatScope('document')) return;
       source.activeChapter = chapter.id;
       api.persist();
       api.navigate('chat');
-      chatInput.value = `Jelaskan lagi konsep dalam bab ${chapter.title}.`;
+      if (prefill) chatInput.value = `Jelaskan lagi konsep dalam bab ${chapter.title}.`;
       chatInput.focus();
+    }
+    panel.querySelector('[data-ask-chapter]').onclick = () => askChapter(true);
+    tools.querySelector('[data-open="chat"]').onclick = event => {
+      event.stopPropagation();
+      askChapter(false);
     };
     panel.querySelector('[data-next-chapter]').onclick = () => {
       const next = chapters[chapterIndex + 1];

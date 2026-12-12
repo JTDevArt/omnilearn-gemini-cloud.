@@ -105,7 +105,7 @@
     return !allowed.includes(ext) || !file.size || file.size>(window.OmniCapabilities?.maxFileBytes || 15*1024*1024)
       ? file.name+': format, ukuran, atau isi file tidak valid.' : '';
   }
-  async function enqueue(files) {
+  async function enqueue(files, onStaged) {
     const selected=Array.from(files || []), limit=window.OmniCapabilities?.maxFilesPerQueue || 5;
     if(selected.length+tasks.filter(t=>['queued','running','failed','cancelled'].includes(t.state)).length>limit) {toast('Maksimal lima file aktif. Tutup status lama sebelum menambah file.');return [];}
     if(busy || uploadInFlight) {toast('Tunggu proses saat ini sebelum menambah unggahan.');return [];}
@@ -124,6 +124,8 @@
     }
     // Completed tasks release their file while pumping. Return the original selection to the composer.
     const accepted = added.map(task => task.file);
+    const staged = added.filter(task => task.state === 'queued').map(task => task.file);
+    if (staged.length) onStaged?.(staged);
     draw();await pump();
     return accepted;
   }

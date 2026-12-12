@@ -491,19 +491,26 @@
           if (!event.repeat) form.requestSubmit();
         }
       });
-      import('./home-drop.js').then(({mountHomeFiles}) => {
+      let attachments;
+      const draftHelpers = import('./home-draft.js');
+      const mounting = import('./home-drop.js').then(async ({mountHomeFiles}) => {
         if (!form.isConnected || !window.OmniUploads) return;
-        mountHomeFiles(form, window.OmniUploads, window.OmniCapabilities);
+        attachments = await mountHomeFiles(form, window.OmniUploads, window.OmniCapabilities);
         form.querySelector('#homeDropHint').hidden = false;
         form.querySelector('[data-home-picker]').setAttribute('aria-describedby', 'homeDropHint');
       }).catch(() => {
         form.querySelector('[data-file-status]').textContent = 'Pemilih file belum tersedia. Kamu bisa unggah melalui halaman Sumber.';
       });
-      form.onsubmit = (e) => {
+      form.addEventListener('click', event => {
+        if (event.target.closest('[data-chat-scope]:enabled')) attachments?.choose();
+      });
+      form.onsubmit = async (e) => {
         e.preventDefault();
         const submitted = draftInput.value;
         const button = form.querySelector('button[type="submit"]');
         if (button.disabled || !submitted.trim()) return;
+        await mounting;
+        if (!form.isConnected || button.disabled || draftInput.value !== submitted || !attachments?.canSend()) return;
         const status = form.querySelector('[data-chat-status]');
         status.textContent = 'Mengirim pertanyaan…';
         form.setAttribute('aria-busy', 'true');
@@ -513,7 +520,7 @@
           .then(async result => {
             status.textContent = '';
             if (result?.ok !== true) return;
-            const {clearSubmittedDraft} = await import('./home-draft.js');
+            const {clearSubmittedDraft} = await draftHelpers;
             let cleared = false;
             try { cleared = clearSubmittedDraft(sessionStorage, HOME_DRAFT_KEY, submitted); } catch {}
             const visibleDraft = document.getElementById('homeQuestion');
@@ -527,7 +534,10 @@
             form.removeAttribute('aria-busy');
             form.removeAttribute('data-submitting');
             api.refreshChatControls();
-            if (draftInput.isConnected) draftInput.focus();
+            // Moving focus back to the expanding composer shifts the answer
+            // under the pointer while the learner clicks Jadikan Materi.
+            if (draftInput.isConnected && document.activeElement === document.body)
+              button.focus({preventScroll:true});
           });
       };
       const tools = document.createElement('details');
@@ -559,6 +569,7 @@
       shelf.append(studyContext, collection, tools);
       host.append(shelf);
       pick.onclick = () => openSourcePicker(pick, source => {
+        attachments?.choose();
         showSource(source);
         for (const button of chat.querySelectorAll('[data-chat-scope]')) {
           button.setAttribute('aria-pressed', String(button.dataset.chatScope === api.getChatScope()));
