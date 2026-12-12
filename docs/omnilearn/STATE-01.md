@@ -1,16 +1,24 @@
 # Account 01 | Product Design & Motion
 
 - Branch: `feat/omnilearn-product-design`
-- Last verified product commit: `01dae4b1558e64134d3a3d3404762b3614816361`
-- Previous checkpoint: `6223e97a6675189899ec625b8f19d49e0707b90b` (01.3 product `1114a4f`, matched origin at resume).
+- Last verified product commit: `f707209d5a206e3bca7c4829fd5d567fc07d9c23`
+- Previous checkpoint: `2ad6e3100c6dcc3308f732b580e5d31a3bb72f41` (01.4 product `01dae4b`, matched origin at resume).
 - Context contract, master PRD and four initial checkpoints: `6f791fe`. Use `docs/omnilearn/PRD.md`.
-- Status: 01.4 implemented and locally verified on 2026-12-12 UTC. No merge or deployment. Owner visual acceptance remains open.
+- Status: 01.5 implemented and locally verified on 2026-12-12 UTC. No merge or deployment. Owner visual acceptance remains open.
 
 ## Completed
 - 01.1: design tokens, responsive shell/sidebar/header, themes and accessibility. Reported 210/210 tests, build, 98 layout checks, 13 destinations. Commit 3bde959.
 - 01.2: centered Home composer, stacked attachments, recording controls, learning shortcuts, persisted dashboard metrics, activity chart, timer, motion and responsive UI. Reported build, 210/210 tests, 98 visual checks, 9 focused Playwright tests. Commit 24fa998.
 - 01.3: topic library with chapter progress, pin filtering and note creation, safe subject management, responsive chapter and tool navigation, practice shortcut and mobile Markdown preview. Reorganized exams, activity, private progress, updates, profile, settings, tutor, flashcards, mindmaps and podcast. Shared ranking remains unavailable. No new service or dependency.
 - 01.4: public landing only. Floating navigation, Indonesian headline and CTA, illustrated landscape, sample biology flashcard and themed 16:9 Dashboard posters. Authenticated Home unchanged.
+- 01.5: 25-second product film with original instrumental score, 16:9 poster, user-initiated player, Indonesian captions and transcript. Preserved Home, themed preview, direct MP4 fallback and separate legacy link.
+
+## 01.5 decisions and observed verification
+- Changed `public/landing.{html,css,js}` and `public/assets/omnilearn-film.{mp4,webp,vtt}`. Skills by phase — `frontend-design` for composition and motion, `playwright-cli` for verification, `caveman` for handoff.
+- No editable renderer found. Used offline Canvas and FFmpeg with local art and fonts. No new app dependencies. At 01dae4b, staged an actual local PDF in Home. Separately captured example biology chapter, both flashcard faces and app-computed Dashboard from synthetic activity. No live AI request.
+- FFprobe and full decode passed for both exports. 750 frames, 1920×1080, 30 fps, 25.00 seconds, H.264/AAC. Web MP4 4,423,298 bytes, fast start. Reviewed storyboard, mobile and desktop screenshots.
+- Build and 210/210 unit tests passed. `playwright test playback.spec.cjs` passed 10/10 on local Chromium, including uninterrupted playback and replay, 360/390/768/1024/1440 px in both themes, captions, keyboard, reduced motion, rotation, no initial media request, error retry, Home and range support. No physical device or Safari acceptance.
+- Download `/workspace/omnilearn-step-01.5.zip` for retention. Both exports, editable capture/score/render source, assets, instructions and checks. ZIP integrity and 62 SHA-256 entries verified after extraction. Regenerated proof frames matched. Archive SHA-256 `9557a538818efb30d4e730648a052a56a63d4bbe56a91936cba1dd7f65ed5835`.
 
 ## 01.4 decisions and observed verification
 - Routing policy `ed67eaf` in `AGENTS.md` and `docs/omnilearn/PRD.md`. Used Git context. No new index required.
@@ -42,4 +50,4 @@
 - Live Gemini unverified (no authorized server-side key in test environment). Account 02 owns provider acceptance. Submission, error handling, draft recovery and synthetic microphone tests reported passing; no live-provider claim.
 
 ## Next
-01.5 only after authorization. Follow the PRD product film scope. Reuse the landing poster fallback at `#productDemo` and preserve the Home route.
+01.6 only after authorization. Follow PRD responsive and regression QA scope. Include player behavior and the Account 03 harness notes above.
