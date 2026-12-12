@@ -1,6 +1,8 @@
-# Account 04 | Security Engineering
-- Branch: `security/omnilearn-hardening`
-- Last verified product commit: not established; inspect actual branch/base before work.
-- Status: not started in this plan; no confirmed security finding asserted by this pack.
-- Next: 04.1 authorized targeted secret/exposure review of repo and local/staging configuration. Redact evidence; notify owner of confirmed critical findings immediately. Do not publish credentials or scan unrelated assets. Coordinate shared backend changes with Account 02; no destructive production tests. Follow PRD and stop after requested stage.
-- Tests/evidence/blockers: record actual results here after execution.
+# Account 04 | Local hardening · 2026-12-12
+
+No published security branch found on inspection. Baseline 0036a86. Implementation d8ae8cbdc96241f3842b5d865a5a606be388a29c.
+
+- Reviewed tracked files for selected key signatures. No matches. Deployment settings and historical credentials remain unverified.
+- Added origin and proxy boundaries, sync throttling, multipart limits, file and encoded-content validation, and retry timing. Preserved existing upload size limits and cancellation. Local process limits require edge controls on distributed hosts.
+- npm test passed 224 tests. npm audit dropped from three high findings to zero after DOMPurify and ws updates. Identity, enrollment and isolation evidence uses local mocks or rules inspection. Chromium HTML checks on the same product code observed zero executions across six fixtures.
+- No security clearance. Verify actual gateway policy, trusted proxy topology, provider configuration, account isolation and deployed Firebase rules in authorized staging. See HANDOFF-04-RELEASE.md on integration.
