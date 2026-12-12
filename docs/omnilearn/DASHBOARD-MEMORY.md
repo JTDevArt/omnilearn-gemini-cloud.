@@ -20,3 +20,9 @@ Baseline main: 93ff45e40b8487cc1919e540e50b79624ae9eb22.
 3. Research: §4 feature crosswalk, §5 engine boundaries, §6 D01–D07, §7 live defects, §8 stages. Motion extension: §4 H01–H10, §5 Dashboard, §6 separate LP-05, §7 evidence gates.
 4. Inspect actual affected files and state. Record settled decisions and reasons in this capsule; update state at each stop gate. Use project-scoped AgentMemory if installed, otherwise Git. Do not store secrets or learner data.
 5. No implementation, main merge, deployment or new scope without explicit authorization.
+
+## Flagship research checkpoint (2026-12-12)
+- [Flagship pack](flagship/README.md) extends prior research, not replaces stable project contracts. 33 records and 35 patterns; 6 original cinematic prompts. Direct competitor Chromium blocked; no live motion measurement, no UI ProMax database script. Source pointers and evidence grades retained.
+- Three design studies: A Editorial Folio, B Kinetic Knowledge Atlas, C Learning Studio. Proposed B for public cinematic narrative, A reading restraint, C practical app UX. Owner selection pending. Preserve accepted LP-03 film, no LP-05 before LP-04 verified.
+- Local HTML lab (blob ffaa5c8ffe8db4969d9ce006e16664484fb07668) is isolated under docs; 108 layout/visibility checks and 5 focused interaction groups passed in Chromium. Sample only, not production QA; no actual film rendered. Full visual capture ZIP supplied separately.
+- Read flagship/PRD-FLAGSHIP-UX-ADDENDUM.md first after approval; consult IDs in reference/motion/prompt files only as needed. Keep DV4-00 audit and later per-component gates; no code integration, merge, release or unapproved dependencies.
