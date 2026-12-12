@@ -7,3 +7,4 @@ qa-output
 attachments
 *.log
 tests
+prototypes/
