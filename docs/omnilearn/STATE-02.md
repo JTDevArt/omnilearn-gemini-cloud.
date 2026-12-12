@@ -1,35 +1,38 @@
-# Account 02 | Step 02.3 · Document ingestion and editable lessons
+# Account 02 | Step 02.4 · Chapter-specific learning tools
 
-- Branch `feat/omnilearn-learning-engine`. Clean local and remote base `d30e66f` (02.2). Product commit `7e5a66246e6f12f9d173ef4910358dfda1fee33b`. Date 2026-12-12.
-- Implementation and local acceptance complete. Live Gemini BLOCKED. No merge, deploy, new dependency, migration, CSS or API route changes. Retained Account 01 design and Step 02.2 attachment recovery.
-- Prior evidence remains in `86458bb:docs/omnilearn/STATE-02.md` (audit) and `d30e66f:docs/omnilearn/STATE-02.md` (Tutor and chat lessons). Account 03 steps 03.1–03.2 reported local only. Timer, existing browser scripts and Account 03 work untouched.
+- Branch `feat/omnilearn-learning-engine`. 2026-12-12. Resumed clean at local and remote `c8cadc89cf02e70b20db027dad28e8b27520ad9f`. Implementation `26a9cc6ea9716c451ecc52b56aac7f136d38961b`.
+- F3 reproduced and fixed. Four-context local acceptance passed. Live generation BLOCKED. One legacy workspace assertion conflicts with isolation, documented below.
+- Prior checkpoints · `86458bb` audit, `d30e66f` Tutor, `c8cadc8` ingestion. Account 03 work previously reported unpublished. No assumption of integration, shared QA script edits, timer changes, dependencies, migrations, merge or deployment.
 
-## Findings and changed paths
+## Observed before editing · Chromium on c8cadc8
 
-- `server.js`, `public/app.js` · Reproduced repeated native lines being removed and mixed PDFs reporting OCR use without a response. Preserve native text, short text contradicted by blank OCR, page order and explicit missing-page markers. Distinguish unavailable OCR from actual reads. Flag affected pages and truncation. A scan without usable text still fails.
-- `public/local-library.js`, `public/product.js`, `public/upload-queue.js` · Original bytes and source record share one IndexedDB transaction. Reuse the staged record on retry. Keep source ID, original filename, MIME, size, modification time, server ID and extraction metadata. Guard completed versions against late writes. Maintain manual title input through progress updates.
-- `public/lesson-label.js` · Prefer reviewed titles and clean lesson titles. Fall back to literal headings or brief opening text within the first 4096 characters. Skip filenames, OCR placeholders and page/sheet markers. Leave ambiguous sources untitled for manual correction. Heuristic titles need review.
-- `public/source-tools.js`, `public/product.js` · Show available text and require permission for partial analysis. Revision archives original text, file pointer and metadata. Clear permission and derived artifacts on revision. Keep warnings for truncation or remaining unreadable markers.
-- `public/jarvis.js`, `public/lesson-editor.js`, `lib/learning-v4.js` · Reject stale results, malformed chapters, unordered or duplicate IDs and unsupported markers. Preserve exact page and timestamp references including subtitle seconds. Autosave chapter drafts per source and chapter. Save edits separately from original generation and roll back rejected writes.
-- Tests · `tests/fixtures/pdf-fixtures.mjs`, `tests/{readiness,pdf-pipeline,lesson-label,lesson-editor}.test.mjs`, `scripts/verify-ingestion.cjs`. Checkpoint only in `docs/omnilearn/STATE-02.md`.
+- Synthetic source S = `f14942a2-7e21-44f8-a779-a8109ea177fb`. Leaves (one) and Roots (two) both posted task summary, materialId S, sourceVersion 2, material “Leaves convert sunlight. Roots absorb minerals.” and topic “dasar-dasar ilmu pengetahuan umum”. Both omitted chapterId. The second request set forceRegenerate.
+- Both tab keys were `ai4-v2|summary|mat:S:r2:47|auto|ringkasan_lengkap` with S as above. IndexedDB source.generated used the same key minus the first segment. Roots opened “Fixture Leaves”. Regenerating overwrote the sole saved entry. After reload Leaves opened “Fixture Roots”. Distinct chapter assertion failed.
+- Caller trace · Journey and study navigation → getTabCacheKey / runTool → ensureAnalysis and Express /api/study → source analysis, excerpt and task prompt → tabViewCache / source.generated. Selection never reached the request or key. Deck, schedules and drafts also used source-wide fields. Notes and podcasts could read global output.
 
-## Observed acceptance · Node 24 and Chromium
+## Implementation and changed paths
 
-| Check | Result |
+- `public/study-context.js`, `app.js`, `study-shell.js`, `jarvis.js` · Capture selected chapter text with its literal references and revision. No sibling content, user drafts or unrelated composer text in chapter study material. Document mode “Seluruh materi” keeps original document keys. Chapter suffix includes encoded ID and revision. Retain tool, source ID/version, language and tool-specific settings.
+- `server.js`, `lib/source-intelligence.js` · Reject incomplete chapter requests before session fallback. Use chapter material for both analysis and prompt. Partition evidence reuse and in-flight inference by identity. Preserve the original source blueprint. Tutor retains its document history and active chapter context.
+- `public/product.js`, `lesson-editor.js`, `map-workspace.js` · Track editable notes and podcast scripts per chapter. Validate WAV before exposing playback. Guard late requests, retries, map edits and quiz grading. Retire edited chapter results in archivedArtifacts. Keep original generation, source text, references, drafts, activity and unrelated results. Reviewed scores and schedules belong to their generated quiz or deck.
+- `public/dashboard-metrics.js`, `dashboard-shell.js`, `progress-metrics.js`, `exam-workspace.js` · Aggregate active decks and return due reviews to the right settings. Import the matching saved quiz into exam authoring. Existing scoring, exam timing and XP rules retained.
+- Evidence · `scripts/verify-chapter-tools.cjs`, `tests/study-context.test.mjs`, `tests/pdf-pipeline.test.mjs`, `tests/fixtures/provider-preload.mjs`. Only checkpoint edited is `docs/omnilearn/STATE-02.md`.
+
+## Acceptance observed · Node 24 and headless Chromium
+
+| Command or check | Result |
 |---|---|
-| `XDG_CACHE_HOME=/tmp/omnilearn-cache npm test` | PASS 219/219, zero skipped. Initial focused failures for title fallback, repeated TXT and keyless mixed PDF reproduced before fixes. |
-| Actual local extraction | PASS synthetic PDF native text with no OCR, TXT, DOCX, PPTX, XLSX and subtitles. Repeated lines retained. Over 50000 characters warns and bounds text. Empty TXT, corrupt PDF, spoofed PNG and oversized file rejected. |
-| Real keyless HTTP | PASS mixed PDF retained page 1, marked page 2 unreadable, actualModel null, ocrUsed false. Pure scan returned an error with no text. |
-| OCR fixtures | PASS scanned and mixed PDF routing, native reader failure, blank-page handling, sparse native conflict, PNG/JPEG preprocessing and SDK transport fallback. Known phrase “A radius joins the centre to the boundary” present in deterministic responses. Fixture omits the scan heading and adds test prose. No live recognition accuracy inferred. |
-| `CHROMIUM_PATH=/usr/bin/chromium node scripts/verify-ingestion.cjs` | PASS three real local uploads in one queue, byte comparison including failed scan, partial gate, version archive, failed-scan correction and retained uncertainty. Aborted IndexedDB transaction left no file or record. |
-| Same browser run, intercepted analysis and lesson responses | PASS invalid draft rejected, manual title retained, filename fallback corrected, two independent two-chapter lessons, pin and subject retained. Chapter draft restored, invalid reference rejected, failed save rolled back, retry and practice drafts survived reload. |
-| `CHROMIUM_PATH=/usr/bin/chromium node scripts/verify-tutor-context.cjs` | PASS Step 02.2 regression including staged attachment recovery and two chat lessons with fixture AI. |
-| `CHROMIUM_PATH=/usr/bin/chromium QA_SKIP_SCREENSHOTS=1 OMNILEARN_QA_OUTPUT=<temp-dir> node scripts/verify-study-workspace.cjs` | PASS assertions across seven widths and two themes. Visual review NOT TESTED. |
-| `npm run build`, `git diff --cached --check` | PASS syntax, migration invariants and whitespace. |
+| `XDG_CACHE_HOME=/tmp/omnilearn-cache npm test` | PASS 223/223, zero skipped. Includes real Express with deterministic SDK transport. Identical analysis reused. Different source, version, chapter, revision, text and document mode missed the cache. Invalid chapter metadata rejected. |
+| `npm run build`, `git diff --cached --check` | PASS 74 JS modules, inline syntax, migration assertions and whitespace. |
+| `CHROMIUM_PATH=/usr/bin/chromium node scripts/verify-chapter-tools.cjs` | PASS Plants v2 Leaves → Roots, Geometry v3 Circle → Triangle with repeated chapter IDs. 16 generations. Reopened all four twice including reload without added calls. Verified original references, chapter edit isolation and document results. |
+| Same browser script | PASS settings, lecture notes, Markdown autosave, podcast drafts, malformed audio then playable silent WAV, MCQ scores, real /api/quiz/check true/false grading, XP deduplication, flashcard schedules and legacy document deck separation. |
+| Failure paths | PASS held response and source switch, cancel, timeout, queued retry after changing source, malformed structured results, inline retry and wrong-chapter response. Fixed mismatched response entering retry queue. |
+| `CHROMIUM_PATH=/usr/bin/chromium node scripts/verify-tutor-context.cjs`, `node scripts/verify-chat-material.cjs`, `node scripts/verify-ingestion.cjs` with same Chromium | PASS 02.2 and 02.3 regressions. |
+| `node scripts/verify-exams-browser.mjs` with installed PLAYWRIGHT_MODULE and DASHBOARD_TEST_URL on fresh PORT=0 server | PASS bank setup, timer, resume, scoring and history. |
+| `CHROMIUM_PATH=/usr/bin/chromium QA_SKIP_SCREENSHOTS=1 OMNILEARN_QA_OUTPUT=<temp-dir> node scripts/verify-study-workspace.cjs` | FAIL original line 215 expects the legacy document deck after choosing chapter 2. In-memory rerun selecting “Seluruh materi” before that assertion passed across seven widths and two themes. Script unchanged for QA owner. Visual review NOT TESTED. |
 
-## Boundaries and routing
+## Boundaries and next
 
-- Unchanged limits of 5 active files, 15 MiB local or 4 MiB serverless per file, 50000 characters. Unsupported examples include legacy DOC/PPT/XLS, WebP and TIFF. Existing media signature fixtures cover adapter routing only. Audio quality and YouTube permissions NOT TESTED. Account 04 review of upload security and limits pending.
-- Guest, synthetic sources and local IndexedDB only. No authorized Gemini credentials. Live OCR, lesson quality and model behavior BLOCKED. Authenticated Firebase and multi-account sync unverified. Originals stay local.
-- Setup and Git used cloud runtime guidance. Reused installed playwright-cli guidance with Playwright Node API. Prior Git checkpoint, bounded caller searches, failing tests then focused reruns substituted for unavailable memory, graph, compression, debugging, Replica and caveman skills. No installs.
-- Next · Stop after 02.3. With authorization, 02.4 addresses F3 chapter-specific study requests and cache isolation. 02.5 covers live provider/configuration, 429 evidence and Firebase F4 coordination. 02.6 reconciles published QA work and verifies integration.
+- Synthetic guest data in local IndexedDB. Intercepted generation and fixture audio exercise wiring and playback. No authorized Gemini or speech credentials. Live quality, Firebase sync and authenticated isolation unverified.
+- Cloud runtime for Git and environment. Reused installed playwright-cli guidance with Playwright Node API. Git checkpoints, targeted caller searches, before/after reproduction and acceptance gates substituted for unavailable memory, graph, Replica, ponytail, antislop, verify-and-stop and caveman skills. No installs.
+- Stop at 02.4. Await explicit 02.5 authorization. Leave provider routing, Firebase coordination and integration to their assigned steps. QA owner can reconcile the legacy document-deck expectation.
