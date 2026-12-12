@@ -14,6 +14,12 @@
   const HOME_DRAFT_KEY = 'omnilearn-home-draft';
   const action = (label, view) =>
     `<button data-open="${view}">${label}</button>`;
+  function updateProfile(name, level) {
+    const badge = document.querySelector('.product-top .master-profile');
+    badge.textContent = name || 'Profil';
+    badge.dataset.initial = Array.from(name?.trim() || 'O')[0].toLocaleUpperCase('id-ID');
+    badge.setAttribute('aria-label', `Profil ${name || 'pelajar'}` + (level == null ? '' : `, level ${level}`));
+  }
   async function render(host, view, api) {
     const renderId = Symbol();
     host.dashboardRenderId = renderId;
@@ -37,17 +43,7 @@
     const summary = activitySummary(state.activity);
     const metrics = progressMetrics(sources, state.activity);
     const dashboard = dashboardMetrics(sources, profile, state.activity);
-    const top = document.querySelector(".product-top");
-    let badge = top.querySelector(".master-profile");
-    if (!badge) {
-      badge = document.createElement("a");
-      badge.className = "master-profile";
-      badge.href = "/dashboard?view=profile";
-      badge.dataset.view = "profile";
-      top.append(badge);
-    }
-    badge.textContent = profile.name || 'Profil';
-    badge.setAttribute('aria-label', `Profil ${profile.name || 'pelajar'}, level ${summary.level}`);
+    updateProfile(profile.name, summary.level);
     const title = {
       home: "Apa yang ingin kamu pahami?",
       dashboard: "Ringkasan belajarmu",
@@ -775,8 +771,7 @@
           const name = api.snapshot().profile.name || 'Pelajar OmniLearn';
           host.querySelector('.profile-person h2').textContent = name;
           host.querySelector('.profile-avatar').textContent = name.trim().charAt(0).toLocaleUpperCase('id-ID');
-          badge.textContent = name;
-          badge.setAttribute('aria-label', `Profil ${name}, level ${metrics.level}`);
+          updateProfile(api.snapshot().profile.name, metrics.level);
         });
         const language = document.querySelector("#outputLanguage");
         if (language) language.value = e.target.elements.language.value;
@@ -929,5 +924,5 @@
       if (host.dashboardRenderId === renderId) enterView(host);
     }
   }
-  window.OmniDashboard = { render };
+  window.OmniDashboard = { render, updateProfile };
 })();

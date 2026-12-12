@@ -248,17 +248,34 @@
     leaderboard: 'M8 3h8v7a4 4 0 0 1-8 0ZM8 5H3v3c0 3 3 4 5 4M16 5h5v3c0 3-3 4-5 4M12 14v7M7 21h10',
     updates: 'M5 5h14v16H5ZM8 3v4M16 3v4M8 11h8M8 15h5',
     profile: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a8 6 0 0 1 16 0v2',
+    pinned: 'M14 3l7 7-3 1-4 5v4L4 10h4l5-4ZM9 15l-6 6',
+    help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 5 2.2c-1 .8-2 1-2 2.8m0 3v.1',
+    account: 'M6 18a4 4 0 0 1-1-7.9 7 7 0 0 1 13.7-1.2A4.6 4.6 0 0 1 18 18Z',
+    privacy: 'M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5ZM9 12l2 2 4-5',
+    logout: 'M10 3H4v18h6m5-14 5 5-5 5m5-5H9',
+    menu: 'M3 6h18M3 12h18M3 18h18',
+    close: 'M6 6l12 12M6 18 18 6',
+    moon: 'M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z',
+    sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5',
   };
-  sidebar.innerHTML = window.OmniHtml.sanitize(`<a class="wordmark" href="/">✳ omni<span>learn</span></a><nav aria-label="Menu utama">${Object.entries(
-    Object.fromEntries(['home','dashboard','subjects','notes','exams','streaks','leaderboard','updates','profile'].map(id => [id, views[id]]))
-  )
-    .map(
-      ([id, [, label]]) =>
-        `<a href="/dashboard?view=${id}" data-view="${id}" data-tooltip="${label}" aria-label="${label}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${navigationIcons[id]}"/></svg>${label}</a>`
-    )
-    .join(
-      ''
-    )}</nav><div class="sidebar-bottom"><a href="/dashboard?view=pinned" data-view="pinned">Disematkan</a><a href="/dashboard?view=help" data-view="help">Bantuan</a><a href="/dashboard?view=account" data-view="account">Akun</a><label>Tema <select data-theme-select aria-label="Tema"><option value="system">Ikuti perangkat</option><option value="light">Terang</option><option value="dark">Gelap</option></select></label><button id="shellTheme" hidden>◐ Tema</button><button id="shellLogout">Keluar</button><p>Pustaka pribadi · v1.0.0 dalam pengembangan</p></div>`);
+  const shellIcon = id => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${navigationIcons[id]}"/></svg>`;
+  function sidebarLink(id) {
+    const label = id === 'account' ? 'Akun' : views[id][1];
+    return `<a href="/dashboard?view=${id}" data-view="${id}" data-tooltip="${label}" aria-label="${label}">${shellIcon(id)}${label}</a>`;
+  }
+  sidebar.innerHTML = window.OmniHtml.sanitize(`
+    <a class="wordmark" href="/"><img src="/assets/omnilearn-study-mark.svg" width="34" height="34" alt="">omni<span>learn</span></a>
+    <nav aria-label="Menu utama">
+      <span class="nav-group">Belajar</span>
+      ${['home', 'dashboard', 'subjects', 'notes', 'exams'].map(sidebarLink).join('')}
+      <span class="nav-group">Aktivitas</span>
+      ${['streaks', 'leaderboard', 'updates', 'profile'].map(sidebarLink).join('')}
+    </nav>
+    <div class="sidebar-bottom">
+      ${['pinned', 'help', 'account', 'privacy'].map(sidebarLink).join('')}
+      <label>Tema <select data-theme-select aria-label="Tema"><option value="system">Ikuti perangkat</option><option value="light">Terang</option><option value="dark">Gelap</option></select></label>
+      <button id="shellLogout">${shellIcon('logout')}Keluar</button>
+    </div>`);
   document.body.prepend(sidebar);
   const main = document.querySelector('main');
   main.id = 'appMain';
@@ -270,7 +287,7 @@
   sidebar.before(skipLink);
   const closeSidebar = document.createElement('button');
   closeSidebar.className = 'menu-product secondary';
-  closeSidebar.textContent = 'Tutup menu ×';
+  closeSidebar.append(window.OmniHtml.fragment(shellIcon('close')));
   closeSidebar.setAttribute('aria-label', 'Tutup navigasi');
   closeSidebar.addEventListener('click', () => {
     setDrawer(false, true);
@@ -278,16 +295,15 @@
   sidebar.prepend(closeSidebar);
   const top = document.createElement('header');
   top.className = 'product-top';
-  top.innerHTML =
-    '<button class="secondary" id="productMenu" type="button" aria-label="Menu navigasi" aria-expanded="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><span class="workspace-view-label"></span><button class="secondary home-mode-switch" id="homeModeSwitch" type="button"></button><input type="search" id="sourceSearch" aria-label="Cari sumber belajar" placeholder="Cari sumber belajarmu…"><button class="secondary" id="productTheme" type="button" aria-label="Ganti tema"><span data-theme-icon aria-hidden="true">◐</span></button>';
+  top.innerHTML = window.OmniHtml.sanitize(`
+    <button class="secondary" id="productMenu" type="button" aria-label="Menu navigasi" aria-expanded="true">${shellIcon('menu')}</button>
+    <span class="workspace-view-label"></span>
+    <input type="search" id="sourceSearch" aria-label="Cari sumber belajar" placeholder="Cari sumber belajarmu…">
+    <button class="secondary home-mode-switch" id="homeModeSwitch" type="button"></button>
+    <button class="secondary" id="productTheme" type="button" aria-label="Ganti tema">${shellIcon('moon')}${shellIcon('sun')}</button>
+    <a class="master-profile" href="/dashboard?view=profile" data-view="profile"></a>`);
   document.body.insertBefore(top, main);
-  const profileLink=document.createElement('a');profileLink.className='master-profile';profileLink.href='/dashboard?view=profile';profileLink.dataset.view='profile';profileLink.textContent=profile.name || 'Profil';top.append(profileLink);
-  sidebar.querySelector('#shellTheme').onclick = () => window.OmniTheme?.cycle();
-  const privacyLink = document.createElement('a');
-  privacyLink.href = '/dashboard?view=privacy';
-  privacyLink.dataset.view = 'privacy';
-  privacyLink.textContent = 'Privasi & data';
-  sidebar.querySelector('[data-view=account]').after(privacyLink);
+  window.OmniDashboard.updateProfile(profile.name);
   const homeModeSwitch = top.querySelector('#homeModeSwitch');
   homeModeSwitch.onclick = () => navigate(current === 'home' ? 'dashboard' : 'home');
   sidebar.querySelector('#shellLogout').onclick = async () => {
@@ -302,16 +318,18 @@
   materialNav.setAttribute('aria-label', 'Workspace materi');
   materialNav.innerHTML = window.OmniHtml.sanitize(['journey','note-editor','map','quiz','cards','sources','chat','podcast','sticky','video'].map(id => `<a href="/dashboard?view=${id}" data-view="${id}">${id === 'journey' ? 'Belajar' : id === 'note-editor' ? 'Catatan' : views[id][1]}</a>`).join(''));
   materialNav.insertAdjacentHTML('beforeend','<details class=more-tools><summary>Alat lainnya</summary><div>'+['summary','research','translate','plan','recovery'].map(id=>`<a href="/dashboard?view=${id}" data-view="${id}">${({summary:'Ringkasan',research:'Riset',translate:'Terjemahan',plan:'Rencana belajar',recovery:'Permintaan tersimpan'})[id]}</a>`).join('')+'</div></details>');
-  const mobile = matchMedia('(max-width:700px)');
+  const mobile = matchMedia('(max-width:820px)');
   sidebar.id='primarySidebar';
   sidebar.querySelector('.wordmark').setAttribute('aria-label', 'OmniLearn');
   const menu=top.querySelector('#productMenu');menu.setAttribute('aria-controls',sidebar.id);
   const sidebarPreference = 'omnilearn-sidebar-compact';
-  try { document.body.classList.toggle('dashboard-collapsed', localStorage.getItem(sidebarPreference) === 'true'); } catch {}
+  let compact = false;
+  try { compact = localStorage.getItem(sidebarPreference) === 'true'; } catch {}
   const backdrop=document.createElement('button');backdrop.className='navigation-backdrop';backdrop.setAttribute('aria-label','Tutup navigasi');backdrop.hidden=true;document.body.append(backdrop);
   function syncDrawer() {
     const open=mobile.matches && document.body.classList.contains('dashboard-drawer');
-    const expanded=mobile.matches?open:!document.body.classList.contains('dashboard-collapsed');
+    document.body.classList.toggle('dashboard-collapsed', !mobile.matches && compact);
+    const expanded = mobile.matches ? open : !compact;
     const hidden=mobile.matches && !open;
     sidebar.inert=hidden;sidebar.setAttribute('aria-hidden',String(hidden));menu.setAttribute('aria-expanded',String(expanded));backdrop.hidden=!open;
     menu.title=mobile.matches?(open?'Tutup navigasi':'Buka navigasi'):(expanded?'Ringkas sidebar':'Lebarkan sidebar');
@@ -1419,6 +1437,7 @@
       } catch {
         toast('Preferensi belum tersimpan.');
       }
+      window.OmniDashboard.updateProfile(profile.name);
       teaching.value = profile.teachingMode;
       teaching.dispatchEvent(new Event('change', { bubbles: true }));
       window.OmniTheme?.setPreference(data.get('theme'));
@@ -1522,7 +1541,8 @@
     if (!tools.has(view)) delete document.body.dataset.studyTool;
     document.body.classList.toggle('ai-home-view', view === 'home');
     top.querySelector('.workspace-view-label').textContent = views[view]?.[1] || 'Ruang belajar';
-    homeModeSwitch.textContent = view === 'home' ? 'Dashboard' : 'Beranda';
+    const destination = view === 'home' ? 'dashboard' : 'home';
+    homeModeSwitch.replaceChildren(window.OmniHtml.fragment(shellIcon(destination)), views[destination][1]);
     homeModeSwitch.setAttribute('aria-label', view === 'home' ? 'Buka Dashboard' : 'Buka Beranda AI');
     if (push)
       history.pushState({}, '', `/dashboard?view=${encodeURIComponent(view)}`);
@@ -1889,6 +1909,7 @@
     }
     if (button.matches('.tab[data-tab]')) {
       current = button.dataset.tab;
+      top.querySelector('.workspace-view-label').textContent = views[current]?.[1] || 'Ruang belajar';
       history.replaceState(
         {},
         '',
@@ -2056,15 +2077,15 @@
         } finally { setBusy(false); }
       } else if (selectSource(id)) navigate(button.dataset.action);
     }
-    if (
-      button.id === 'productTheme' ||
-      button.hasAttribute('data-theme-setting')
-    )
-      $('themeToggle').click();
+    if (button.id === 'productTheme') {
+      const theme = window.OmniTheme;
+      theme.setPreference(theme.getResolved() === 'dark' ? 'light' : 'dark');
+    }
+    if (button.hasAttribute('data-theme-setting')) $('themeToggle').click();
     if (button.id === 'productMenu') {
       if(mobile.matches)setDrawer(!document.body.classList.contains('dashboard-drawer'));
       else {
-        const compact = document.body.classList.toggle('dashboard-collapsed');
+        compact = !compact;
         try { localStorage.setItem(sidebarPreference, String(compact)); } catch {}
         syncDrawer();
       }

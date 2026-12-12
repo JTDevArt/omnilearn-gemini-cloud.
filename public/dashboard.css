@@ -1,5 +1,5 @@
 .product-panel.master-dashboard-mode {
-  max-width: 1240px;
+  max-width: var(--shell-measure);
   grid-template-columns: minmax(0, 1fr);
   gap: clamp(14px, 1.7vw, 24px);
 }
@@ -51,7 +51,8 @@
 .dashboard-progress-layout > .dashboard-resources {
   margin: 0;
   min-width: 0;
-  background: transparent;
+  background: var(--surface);
+  border: 1px solid var(--border);
 }
 
 .dashboard-progress-layout .dashboard-planning-column {
@@ -143,7 +144,7 @@
 }
 
 .dashboard-progress-layout .dashboard-planning-column > .dashboard-focus {
-  border-color: var(--desk-action, var(--primary));
+  border-color: var(--border);
 }
 
 .master-dashboard-mode :is([data-create-note], .timer-toggle) {
