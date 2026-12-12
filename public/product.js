@@ -92,7 +92,7 @@
         {},
         { timeoutMs: 10000, stageContext: 'account-config' }
       );
-      if (accountConfig.configured) {
+      if (accountConfig.configured && accountConfig.sessionPresent !== false) {
         const account = await safeRequestJson(
           '/api/account/me',
           {},

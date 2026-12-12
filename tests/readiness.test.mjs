@@ -56,6 +56,8 @@ test('scan-only PDF without provider returns a failure and no text', async () =>
   const {status,data} = await uploadWithoutProvider('scan.pdf', await pdfFixture(['scan']));
   assert.equal(status,500);
   assert.equal(data.stage,'pdf-ocr');
+  assert.equal(data.code,'MISSING_SECRET');
+  assert.equal(data.failureKind,'configuration');
   assert.equal(data.text,undefined);
 });
 test('retain repeated lines and warn at the existing extraction limit',async()=>{
@@ -186,7 +188,9 @@ test('health reports missing credentials honestly', async () => {
 test('invalid requests and missing provider credentials are rejected', async () => {
   assert.equal((await post('/api/study', { task: '__proto__' })).status, 400);
   assert.equal((await post('/api/chat', { message: '' })).status, 400);
-  assert.equal((await post('/api/chat', { message: 'hello' })).status, 500);
+  const answer = await post('/api/chat', { message: 'hello' });
+  assert.equal(answer.status,500);
+  assert.equal((await answer.json()).code,'MISSING_SECRET');
 });
 test('TXT upload extracts content; unsupported files fail', async () => {
   const form = new FormData();

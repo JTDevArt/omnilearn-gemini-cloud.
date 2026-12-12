@@ -174,7 +174,7 @@ const aiLimiter = rateLimit({
   legacyHeaders: false,
   message: {
     error: 'Batas permintaan AI sementara tercapai. Silakan coba lagi sebentar.',
-    code: 'GEMINI_RATE_LIMIT'
+    code: 'AI_RATE_LIMIT', stage:'ai-admission'
   }
 });
 const uploadLimiter = rateLimit({
@@ -1889,7 +1889,9 @@ app.use((error, req, res, _next) => {
   const rawStatus = Number(error?.status) || 500;
   // Never emit 502/503/504 because container Nginx intercepts them with warmup.html
   const status = (rawStatus === 502 || rawStatus === 503 || rawStatus === 504) ? 500 : rawStatus;
-  const code = error?.code || (status === 429 ? 'GEMINI_RATE_LIMIT' : 'SERVER_ERROR');
+  const code = error?.code || (status === 429 ? 'RATE_LIMIT_EXCEEDED' : 'SERVER_ERROR');
+  if (status === 429 && Number.isFinite(error.retryAt))
+    res.set('Retry-After',String(Math.max(1,Math.ceil((error.retryAt-Date.now())/1000))));
   const stage = error?.stage || 'server';
   const message = error?.code && error?.stage ? error.message : status===413?'Ukuran permintaan melampaui batas.':status===400?'Permintaan tidak valid.':'Server mengalami kesalahan saat memproses permintaan.';
 

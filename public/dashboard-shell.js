@@ -1001,10 +1001,16 @@
       host.append(profileLayout);
       activateProfileTab(0);
       try {
-        const response = await fetch("/api/account/me");
-        const result = await response.json();
+        const status = await fetch('/api/account/status');
+        if (!status.ok) throw new Error('Account status unavailable');
+        const config = await status.json();
+        const response = config.configured && config.sessionPresent !== false
+          ? await fetch('/api/account/me') : null;
+        const result = response?.ok ? await response.json() : null;
         if (identity.isConnected)
-          identity.textContent = response.ok
+          identity.textContent = !config.configured
+            ? 'Akun cloud belum dikonfigurasi. Pustaka tetap tersedia di perangkat.'
+            : result?.user
             ? `${result.user.displayName || ""} · ${result.user.email || ""}`
             : "Belum masuk ke akun. Preferensi dan pustaka perangkat tetap tersedia.";
       } catch {
