@@ -5,7 +5,7 @@ const base=process.env.DASHBOARD_TEST_URL || 'http://127.0.0.1:3108';
 try {const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
 await page.goto(base+'/dashboard');await page.waitForFunction(()=>!!window.OmniProduct);
 assert.deepEqual(await page.locator('nav[aria-label="Menu utama"] a').evaluateAll(nodes=>nodes.map(n=>n.dataset.view)),['home','dashboard','subjects','notes','exams','streaks','leaderboard','updates','profile']);
-await page.locator('#productMenu').click();assert.equal(await page.locator('.product-sidebar').evaluate(n=>n.inert),true);await page.locator('#productMenu').click();
+await page.locator('#productMenu').click();assert.equal(await page.locator('.product-sidebar').evaluate(n=>n.inert),false);assert.equal(await page.locator('#productMenu').getAttribute('aria-expanded'),'false');await page.locator('#productMenu').click();
 for(const view of ['home','dashboard','subjects','notes','exams','streaks','leaderboard','updates','profile']) {await page.locator('nav[aria-label="Menu utama"] [data-view='+view+']').click();assert.equal(await page.locator('nav[aria-label="Menu utama"] [data-view='+view+']').getAttribute('aria-current'),'page');}
 await page.goBack();await page.waitForFunction(()=>document.querySelector('[data-view=updates]').classList.contains('active'));
 await page.goForward();await page.waitForFunction(()=>document.querySelector('[data-view=profile]').classList.contains('active'));

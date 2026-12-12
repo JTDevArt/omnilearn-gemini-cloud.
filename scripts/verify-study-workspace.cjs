@@ -212,6 +212,11 @@ async function run() {
   assert.equal(await page.locator('.journey-source').getAttribute('href'),'/dashboard?view=sources');
   await overflow();await shot('03-learning-workspace-mobile');
   await navigate('cards');
+  // This deck predates chapter tools. It must only appear in document mode.
+  assert.equal(await page.locator('.omni-review-card').count(),0);
+  const outline=page.locator('.study-outline');
+  if (!await outline.evaluate(node=>node.open)) await outline.locator('summary').first().click();
+  await page.getByRole('button',{name:'Seluruh materi',exact:true}).click();
   await page.getByText('Apa yang berpindah pada ikatan ion?',{exact:true}).waitFor();await overflow();
   const positions=await page.evaluate(()=>({content:document.querySelector('.study-workspace .content-panel').getBoundingClientRect().y,tools:document.querySelector('.study-tools').getBoundingClientRect().y}));
   assert.ok(positions.tools < positions.content, 'Mobile study tools must remain above long results');
