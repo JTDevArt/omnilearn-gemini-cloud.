@@ -32,3 +32,10 @@ Correction lesson: earlier redesign passed automated tests but user rejected its
 - Atlas best connects source and lesson in self-review. Folio needs stronger product visibility, Index explains the workflow fastest. No new film cut approved.
 - Browser lesson from B at 390px — a transparent copy layer intercepted a visible hotspot. Retest actual activation and the open overlay at phone widths after changing layer order.
 - See LANDING-REFERENCE-EVIDENCE.md and LANDING-MOTION-EVIDENCE.md. External visual verification blocked. Refresh only with accessible reference material or changed access.
+
+## LP-02 · 2026-12-12 · supersedes the LP-01 selection status
+
+- Owner chose Cinematic Knowledge Atlas. Preserve A's educational typography and grid, B's controlled close-up and film transitions. C is limited to meaningful state changes. Keep botanical imagery confined to the hero. The lesson carries the story downstream.
+- Keep the original film intact. Compare the silent question-led 25-second candidate in prototypes/lp02 with the original. One film element, inline controls, mobile scene text, real UI details and labeled examples. Tutor and recall are separate sample states.
+- Test moving elements during resize. A stable-width check missed the card's brief 768px perspective overflow. Switching on reduced motion must cancel active browser animations as well as disable future effects.
+- Isolated preview only. No approval of this page or film yet. Do not start LP-03 without owner authorization.
