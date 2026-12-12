@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="id" data-type="software">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="page-type" content="software"><meta name="site-kind" content="software">
+<title>OmniLearn · LP-01</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<script>document.body.className=location.hash==='#B'?'b':location.hash==='#C'?'c':'a'</script>
+<header>
+ <div class="grid">
+ <a class="brand" href="#top"><img src="../../public/assets/omnilearn-study-mark.svg" alt="">omni<b>learn</b></a>
+ <nav id="nav"><a href="#journey">Cara kerja</a><a href="#tools">Fitur</a><a href="#faq">Pertanyaan umum</a></nav>
+ <button id="theme" aria-label="Ganti tema" title="Ganti tema"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18z" fill="currentColor"/></svg></button>
+ <a class="app" href="https://www.omnilearn.lol/dashboard?view=home">Buka aplikasi</a>
+ <button id="menu" aria-expanded="false" aria-label="Menu" aria-controls="nav"><svg viewBox="0 0 24 24"><path d="M2 8h20M2 16h20"/></svg></button>
+ </div>
+</header>
+<main id="top">
+<section class="hero">
+ <div class="grid spread">
+ <div class="copy">
+ <h1 data-enter><span class="atlas">Dari catatan<br>ke latihan.</span><span class="folio">Selami<br>tiap bab.</span><span class="index">Satu materi.<br>Tiga cara belajar.</span></h1>
+ <p>Unggah materi kelas, bahas bagian sulit bersama tutor AI, lalu uji pemahamanmu dengan kuis.</p>
+ <div class="actions"><a class="cta" href="https://www.omnilearn.lol/dashboard?view=home">Mulai belajar <svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+ <a class="watch" href="#film"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M10 8v8l6-4z" fill="currentColor"/></svg>Lihat video</a></div>
+ </div>
+ <div class="plate atlas">
+  <div class="orb"></div><img src="media/fern.webp" alt="Ilustrasi daun pakis">
+  <svg class="lead" viewBox="0 0 600 480" aria-hidden="true"><path d="M21 102H160L263 205M361 308l74 74h148"/><circle cx="263" cy="205" r="7"/><circle cx="361" cy="308" r="7"/></svg>
+  <small>Biologi / 02</small>
+  <button class="tag" aria-expanded="false">Klorofil <i>+</i></button>
+  <div class="excerpt" hidden><b>Reaksi terang</b><p>Klorofil pada membran tilakoid <mark>menyerap cahaya.</mark></p><img src="media/chapter.webp" alt="Bab 2 di OmniLearn"></div>
+ </div>
+ <div class="folio scene">
+  <button aria-expanded="false" class="pin"><i>+</i> <span>Bab 02 &nbsp; Reaksi terang</span></button>
+  <div hidden class="excerpt"><b>Fotosintesis</b><p>Bagaimana daun mengubah cahaya menjadi energi kimia?</p><img src="media/chapter.webp" alt="Bab 2 di OmniLearn"></div>
+ </div>
+ <div class="index file"><svg viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8m-8 4h6"/></svg>Fotosintesis.pdf</div>
+ <div class="index rows" aria-label="Contoh interaktif">
+ <button aria-expanded="true"><small>01</small><b>Bab</b><span>Reaksi terang</span><i></i></button>
+ <button aria-expanded="false"><small>02</small><b>Catatan</b><span>Klorofil menyerap cahaya.</span><i></i></button>
+ <button aria-expanded="false"><small>03</small><b>Flashcard</b><span>Apa peran klorofil?</span><i></i></button>
+ </div>
+ </div>
+</section>
+<section id="film">
+ <div class="stage">
+ <div class="slate"><h2>OmniLearn dalam 25 detik</h2><small>Contoh belajar &nbsp; / &nbsp; Biologi</small></div>
+ <div class="screen">
+ <video src="../../public/assets/omnilearn-film.mp4" muted loop playsinline preload="none" width="1920" height="1080" poster="media/still.webp" aria-label="Video OmniLearn"><track kind="captions" label="Indonesia" srclang="id" src="../../public/assets/omnilearn-film.vtt"></video>
+ <div class="bar">
+ <button id="play" aria-label="Putar"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8Z" fill="currentColor"/></svg></button>
+ <progress max="25" value="0" aria-label="Waktu video"></progress>
+ <button id="sound" aria-pressed="false" aria-label="Suara"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3zM17 9l6 6m0-6-6 6"/></svg></button>
+ <button id="cc" aria-label="Takarir" aria-pressed="false">CC</button>
+ <button id="full" aria-label="Layar penuh"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/></svg></button>
+ </div>
+ </div>
+ <p role="status" hidden>Video tidak dapat diputar. Baca transkrip atau buka berkas MP4.</p>
+ <p id="reading">Bab 2 · Klorofil menyerap energi cahaya.</p><div class="filmtext"><details><summary>Transkrip</summary><p>Musik instrumental. Nadia memilih Fotosintesis.pdf, membaca bab Reaksi terang, lalu membalik kartu. “Apa peran klorofil?” Menyerap energi cahaya. Dashboard contoh menunjukkan 36 aktivitas selama tujuh hari. Mulai belajar dengan materimu.</p></details><a download="OmniLearn.mp4" href="../../public/assets/omnilearn-film.mp4">Film asli ↗</a></div>
+ </div>
+</section>
+<section class="grid board" id="journey">
+ <h2>Cara kerja</h2><div class="flow"><p>Fotosintesis.pdf</p><p>Bab 2 · Reaksi terang</p><p>Apa fungsi klorofil?</p><p>Latihan mandiri</p></div>
+</section>
+<section class="grid board" id="tools"><h2>Fitur belajar</h2><div><h3>Belajar per bab</h3><p>Susun sumber, simpan catatan, lalu tanyakan bagian sulit kepada tutor.</p><img src="media/chapter.webp" alt="Contoh bab Reaksi terang di ruang belajar OmniLearn"></div></section>
+<section class="grid board"><h2>Uji ingatan</h2><div><small>Contoh interaktif</small><details><summary>Apa peran klorofil?</summary><p>Menyerap energi cahaya.</p></details>
+<p>Di mana reaksi terang berlangsung?</p><button class="answer">Membran tilakoid</button> <button class="answer">Inti sel</button><p aria-live="polite"></p></div></section>
+<section class="grid board" id="faq"><h2>Pertanyaan umum</h2><div>
+<details><summary>Materi apa yang bisa dipakai?</summary><p>Gunakan PDF, catatan atau rekaman. Periksa teks hasil pindai. Untuk YouTube, sertakan transkrip yang boleh digunakan.</p></details>
+<details><summary>Apakah jawaban AI selalu benar?</summary><p>Tidak. Periksa angka, rumus dan kutipan pada sumber asli.</p></details>
+<details><summary>Di mana materi disimpan?</summary><p>Pustaka disimpan di browser. Buat cadangan dan simpan file asli terpisah. Sinkronisasi akun bergantung pada konfigurasi. Dokumen dapat diproses di server dan konteks dikirim ke penyedia AI. Hindari bahan rahasia.</p></details>
+</div></section>
+<section class="grid end"><h2>Mulai dari satu bab.</h2><a class="cta" href="https://www.omnilearn.lol/dashboard?view=home">Mulai belajar ↗</a></section>
+</main>
+<footer class="grid"><div><strong>omnilearn</strong><p>Ruang belajar dari materimu.</p><small>© 2026 OmniLearn</small></div><div><a href="#tools">Fitur</a><a href="https://www.omnilearn.lol/dashboard?view=updates">Pembaruan</a></div><div><a href="https://www.omnilearn.lol/dashboard?view=help">Bantuan</a><a href="https://www.omnilearn.lol/dashboard?view=account">Akun</a><a href="https://www.omnilearn.lol/dashboard?view=privacy">Privasi &amp; data</a></div></footer>
+<script src="motion.js"></script>
+</body></html>
