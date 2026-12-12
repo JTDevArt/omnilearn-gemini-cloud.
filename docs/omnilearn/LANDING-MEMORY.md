@@ -50,3 +50,8 @@ Correction lesson: earlier redesign passed automated tests but user rejected its
 
 - The owner authorized the refined LP-02 port. Candidate `360ef6a` serves `public/landing.{html,css,js}` and `public/assets/atlas/` at the existing public entry point. Keep the original film and captions reachable through the transcript. Prototype sources stay outside production packaging.
 - Compare static screenshots after fonts and the current responsive image finish loading, especially across 820/821px. Compare motion separately with normal playback. See STATE-LANDING.md for evidence and rollback. Await LP-04.
+
+## LP-04 · 2026-12-12 · merged, awaiting production deployment
+
+- The owner confirmed that Vercel project `omnilearnid` serves `www.omnilearn.lol`. PR #15 merged at `93ff45e40b8487cc1919e540e50b79624ae9eb22` with the approved tree. The preview passed. Production hit the daily limit. Keep this release pending until a production retry and live verification succeed.
+- Check STATE-LANDING.md for the status, hosted QA failure, retry time and rollback tag `rollback/landing-v4-pre-lp04-0e3acac`. The owner will verify live behavior independently because Cloud blocks the domain. Do not start Dashboard work.
