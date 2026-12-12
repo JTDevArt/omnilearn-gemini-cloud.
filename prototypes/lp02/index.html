@@ -87,7 +87,7 @@
  <button aria-pressed="false">Pustaka sumber<span>Temukan dokumen dan transkrip di satu tempat. Buka sumbernya untuk memeriksa jawaban.</span></button>
  </div>
  <figure>
- <div id="capture"><img src="media/lesson.webp" width="1320" height="800" alt="Bab kedua, Reaksi terang, dalam jalur belajar Biologi"></div>
+ <picture id="capture"><source media="(max-width: 820px)" srcset="media/lesson-mobile.webp"><img src="media/lesson.webp" width="1320" height="800" alt="Bab kedua, Reaksi terang, dalam jalur belajar Biologi"></picture>
  <figcaption>Contoh tampilan OmniLearn <a id="expand" href="media/lesson.png">Perbesar →</a></figcaption>
  </figure>
  </div></div>
@@ -118,14 +118,19 @@
 <section class="end"><div class="grid">
  <h2>Mulai dari<br>satu bab.</h2>
  <a class="cta" href="https://www.omnilearn.lol/dashboard?view=home">Mulai belajar →</a>
- <svg id="orbit" viewBox="0 0 400 400" aria-hidden="true"></svg>
+ <svg id="orbit" viewBox="0 0 400 400" aria-hidden="true">
+  <circle cx="200" cy="200" r="132"/>
+  <circle cx="200" cy="200" r="105"/>
+  <path d="M0 257H115L200 172H400"/>
+  <circle cx="200" cy="172" r="6" fill="currentColor"/>
+ </svg>
 </div></section>
 </main>
 <footer class="grid">
  <div><a class="brand" href="#top"><img src="../../public/assets/omnilearn-study-mark.svg" alt="">omni<b>learn</b></a><p>Ruang belajar dari materimu.</p></div>
  <div><b>Produk</b><a href="#journey">Cara kerja</a><a href="#tools">Fitur</a><a href="#practice">Contoh latihan</a></div>
  <div><b>Dukungan</b><a href="#faq">Pertanyaan umum</a><a href="https://www.omnilearn.lol/dashboard?view=help">Bantuan</a><a href="https://www.omnilearn.lol/dashboard?view=updates">Pembaruan</a></div>
- <div><b>Pengaturan</b><a href="https://www.omnilearn.lol/dashboard?view=account">Akun</a><a href="https://www.omnilearn.lol/dashboard?view=privacy">Privasi &amp; data</a></div>
+ <div class="settings"><b>Pengaturan</b><a href="https://www.omnilearn.lol/dashboard?view=account">Akun</a><a href="https://www.omnilearn.lol/dashboard?view=privacy">Privasi &amp; data</a></div>
  <small>© 2026 OmniLearn</small><a href="#top">Kembali ke atas ↑</a>
 </footer>
 <dialog aria-label="Tampilan lengkap"><button>Tutup ×</button><div><img alt=""></div></dialog>

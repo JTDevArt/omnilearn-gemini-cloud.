@@ -15,9 +15,9 @@ const shots=[
  [0,'Biologi   /   Fotosintesis'],
  [3,'01    Pilih materi','pdf',176,169,128],
  [7,'02    Baca per bab','lesson',241,123,127],
- [12,'03    Tanya tutor','chat',240,162,315],
+ [12,'03    Tanya tutor','chat-mobile',22,125,260],
  [17,'04    Uji ingatan','front',332,257,136],
- [19,'04    Uji ingatan','back',252,257,136],
+ [18.85,'04    Uji ingatan','back',252,257,136],
  [21.3,'Biologi   /   Fotosintesis']
 ];
 function scene(i,t){
@@ -25,9 +25,9 @@ function scene(i,t){
   const k=ease((t-start)/3.8);
   rect(0,0,1920,1080,ink);
   if(!id){
-    for(let n=0;n<32;n++){
+    for(let n=0;n<14;n++){
       g.beginPath();
-      g.ellipse(1450,522,201,421,n*Math.PI/32+.36*Math.sin(2*Math.PI*t/25),0,Math.PI*2);
+      g.ellipse(1450,522,201,421,n*Math.PI/14+.36*Math.sin(2*Math.PI*t/25),0,Math.PI*2);
       g.strokeStyle=jade;g.lineWidth=2;g.stroke();
     }
     text(title,114,136,52,jade);
@@ -41,29 +41,26 @@ function scene(i,t){
   }else{
     text(title,106,160,98);
     text('Contoh belajar',1400,150,58,jade);
-    if (i===2 && t>8.4) {
-      const f=ease((t-8.4)/.72);
-      rect(104,248,1712,672,'white');
-      g.drawImage(images.lesson,249*4,199*4,293*4,39*4,141,473,1638,218);
-
-      g.save(); g.beginPath(); g.rect(104+1712*f,248,1712,672);g.clip();
-    }
-    const w=width*(1-.03*k),h=w*672/1712;
-    g.drawImage(images[id],(left+(width-w)/2)*4,(top+(width*672/1712-h)/2)*4,w*4,h*4,104,248,1712,672);
-    if(i===2 && t>8.4){
-      g.restore();
-      g.globalCompositeOperation="multiply";
-      rect(180,509,912*ease((t-9.15)/.74),68,jade);
-      g.globalCompositeOperation="source-over";
+    // Use the real phone layout to keep the paragraph and reply readable at 355px.
+    if(i===2 && t>=8.8){
+      g.drawImage(images['lesson-mobile'], 9*3,180*3,305*3,120*3,104,248,1712,672);
+      g.globalCompositeOperation='multiply';
+      const reveal=ease((t-8.95)/.7);
+      rect(143,302,1528*reveal,106,jade);
+      rect(143,460,278*reveal,106,jade);
+      g.globalCompositeOperation='source-over';
+    }else{
+      const scale=id==='chat-mobile'?3:4;
+      const w=width*(1-.03*k),h=w*672/1712;
+      g.drawImage(images[id],(left+(width-w)/2)*scale,(top+(width*672/1712-h)/2)*scale,w*scale,h*scale,104,248,1712,672);
     }
   }
-  rect(104,967,1712,4,'#45685d');
-  rect(104,963,1712*Math.sin(Math.PI*t/25)**2,12,jade);
 }
 function frame(t){
   let i=shots.findLastIndex(([s])=>t>=s);
   const next=(i+1)%shots.length,end=shots[next][0]||25;
-  const d=next===5?.36:.76;
+  // Change the whole card at the caption boundary. Never splice two lines of type.
+  const d=next===5?0:.76;
   scene(i,t);
   if(t>end-d){
     const edge=1920*ease((t-end+d)/d);
@@ -73,10 +70,10 @@ function frame(t){
   }
 }
 (async()=>{
-  for(const id of new Set(shots.map(s=>s[2]).filter(Boolean)))images[id]=await loadImage('media/'+id+'.png');
+  for(const id of ['lesson-mobile',...shots.map(s=>s[2]).filter(Boolean)])images[id]=await loadImage('media/'+id+(id.endsWith('-mobile')?'.webp':'.png'));
   images.logo=await loadImage('../../public/assets/omnilearn-study-mark.svg');
   if(process.argv[2]==='proof'){
-    for(const t of [0,1,2.5,2.6,2.7,5,6.5,6.6,6.7,8,10,14,18,18.8,20,23,24.4,24.6,24.8,24.967]){
+    for(const t of [0,1,2.5,2.6,2.7,5,6.5,6.6,6.7,8,9.7,10,12,14,16.1,18,18.8,18.87,20,23,24.4,24.6,24.8,24.967]){
       frame(t);fs.writeFileSync(process.argv[3]+'/'+t+'.png',canvas.toBuffer('image/png'));
     }
     return;

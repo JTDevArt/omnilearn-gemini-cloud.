@@ -40,8 +40,10 @@ function update(){
   play.querySelector('path').setAttribute('d',paused?'M7 4v16l13-8Z':'M6 5h3v14H6zM15 5h3v14h-3z');
 }
 video.onplay=video.onpause=update;
+const progress=$('progress');
+video.onloadedmetadata=()=>progress.max=video.duration;
 video.ontimeupdate=()=>{
-  $('progress').value=video.currentTime;
+  progress.value=video.currentTime;
   const text=beats.filter(([start])=>start<=video.currentTime).pop()[1];
   if($('#reading').textContent!==text)$('#reading').textContent=text;
 };
@@ -124,14 +126,14 @@ select('.steps',(i,direction)=>{
   motion($('.note'),[{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0)'}],650);
 });
 const views=[
-  ['media/lesson.webp','media/lesson.png','Bab kedua, Reaksi terang, dalam jalur belajar Biologi'],
-  ['media/chat.webp','media/chat.png','Percakapan contoh tentang peran klorofil'],
-  ['media/notes.webp','media/notes.png','Catatan Biologi dan Fisika menurut mata pelajaran'],
-  ['media/sources.webp','media/sources.png','Dokumen Fotosintesis pada tumbuhan di pustaka sumber']
+  ['media/lesson.webp','media/lesson-mobile.webp','media/lesson.png','Bab kedua, Reaksi terang, dalam jalur belajar Biologi'],
+  ['media/chat.webp','media/chat-mobile.webp','media/chat.png','Percakapan contoh tentang peran klorofil'],
+  ['media/notes.webp','media/notes-mobile.webp','media/notes.png','Catatan Biologi dan Fisika menurut mata pelajaran'],
+  ['media/sources.webp','media/sources-mobile.webp','media/sources.png','Dokumen Fotosintesis pada tumbuhan di pustaka sumber']
 ];
 const expand=$('#expand'),capture=$('#capture img'),dialog=$('dialog');
 select('.storylist',(i,d)=>{
-  [capture.src,expand.href,capture.alt]=views[i];
+  [capture.src,$('#capture source').srcset,expand.href,capture.alt]=views[i];
   motion(capture,[{clipPath:d>0?'inset(0 95% 0 0)':'inset(0 0 0 95%)'},{clipPath:'inset(0)'}],510);
 });
 expand.onclick=e=>{
@@ -156,9 +158,6 @@ answers.forEach((button,i)=>button.onclick=()=>{
   motion($('#feedback'),[{opacity:0,transform:'translateY(7px)'},{opacity:1,transform:'none'}],260);
 });
 const orbit=$('#orbit');
-for(let n=0;n<32;n++){
-  orbit.insertAdjacentHTML('beforeend','<ellipse cx="200" cy="200" rx="89" ry="190" transform="rotate('+n*180/32+' 200 200)"/>');
-}
 new IntersectionObserver(([entry],observer)=>{
   if(entry.isIntersecting){
     motion(orbit,[{transform:'translateY(-44%) rotate(-16deg)',opacity:.25},{transform:'translateY(-50%)',opacity:1}],820);
