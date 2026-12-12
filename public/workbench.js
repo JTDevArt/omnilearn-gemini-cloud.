@@ -233,7 +233,7 @@
     const position = element('progress','deck-position');
     position.setAttribute('aria-label', 'Posisi kartu');
     const cardArea = element('div', 'omni-review-card');
-    cardArea.setAttribute('role', 'button'); cardArea.setAttribute('tabindex', '0'); cardArea.setAttribute('aria-label', 'Balik flashcard');
+    cardArea.setAttribute('role', 'button'); cardArea.setAttribute('tabindex', '0'); cardArea.setAttribute('aria-description', 'Balik flashcard');
     const inner = element('div', 'omni-review-card-inner');
     const front = element('article', 'omni-review-face omni-review-front md-rendered');
     const back = element('article', 'omni-review-face omni-review-back md-rendered');
@@ -272,7 +272,9 @@
       position.value = cursor + 1;
       progress.textContent = `${cursor + 1} / ${order.length} kartu${dueOnly ? ' jatuh tempo' : ''} · ${statusText(reviews[keyFor(card)])}`;
       render(front,card.front); render(back,card.back);
+      front.inert = false; back.inert = true;
       front.setAttribute('aria-hidden','false'); back.setAttribute('aria-hidden','true');
+      cardArea.setAttribute('aria-label', front.textContent.trim() || 'Balik flashcard');
       flip.textContent = 'Balik kartu';
       previous.disabled = cursor === 0; next.disabled = cursor >= order.length - 1;
       gradeButtons.forEach(node => node.disabled = true);
@@ -281,7 +283,9 @@
     const flipCard = () => {
       if (!currentCard()) return;
       flipped = !flipped; cardArea.classList.toggle('is-flipped',flipped); cardArea.setAttribute('aria-pressed',String(flipped));
+      front.inert = flipped; back.inert = !flipped;
       front.setAttribute('aria-hidden',String(flipped)); back.setAttribute('aria-hidden',String(!flipped));
+      cardArea.setAttribute('aria-label', (flipped ? back : front).textContent.trim() || 'Balik flashcard');
       flip.textContent = flipped ? 'Lihat pertanyaan' : 'Balik kartu';
       gradeButtons.forEach(node => node.disabled = !flipped || !scheduler);
       saveSession();

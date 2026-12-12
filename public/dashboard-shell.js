@@ -585,7 +585,7 @@
       const stats = document.createElement('div');
       stats.className = 'master-stats dashboard-summary';
       for (const [value, label, route, path] of summaryItems) {
-        stats.append(window.OmniHtml.fragment(`<a href="/dashboard?view=${route}" data-view="${route}" aria-label="${label}, ${value}">
+        stats.append(window.OmniHtml.fragment(`<a href="/dashboard?view=${route}" data-view="${route}">
           <i class="dashboard-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${path}"/></svg></i>
           <div><strong>${value.toLocaleString('id-ID')}</strong><span>${label}</span></div></a>`));
       }
@@ -651,7 +651,7 @@
         const weekdays = new Intl.DateTimeFormat('id-ID', { weekday: 'short', timeZone: 'UTC' });
         chartBars.replaceChildren(window.OmniHtml.fragment(`<ol class="study-chart-bars${totals.week.length > 7 ? ' is-expanded' : ''}" aria-label="Aktivitas harian">${totals.week.map(day => {
           const date = new Date(day.day + 'T00:00:00Z');
-          return `<li><button type="button" aria-pressed="false" aria-label="${dates.format(date)}, ${day.count} aktivitas">
+          return `<li><button type="button" aria-pressed="false" aria-description="${dates.format(date)}, ${day.count} aktivitas">
             <strong>${day.count}</strong>
             <span class="study-chart-track"><span style="--activity:${day.count / max}"></span></span>
             <time datetime="${day.day}">${weekdays.format(date)}<small>${dates.format(date)}</small></time>
@@ -886,7 +886,7 @@
       }
       calendar.querySelector('h2').after(week);
       const labels={lesson:'Bab dipelajari',quiz:'Jawaban kuis',review:'Ulangan flashcard',note:'Catatan disimpan',focus:'Sesi fokus selesai'};
-      const history = section('Riwayat terbaru', window.OmniHtml.fragment(events.length ? `<ul class="study-history">${events.slice(-20).reverse().map(event=>`<li><div><strong>${escape(labels[event.type]||'Aktivitas belajar')}</strong><p>${escape(event.topic||'Tanpa topik')}</p></div><div><time datetime="${escape(event.day)}">${escape(event.day)}</time><span>${Number(event.points)||0} XP</span></div></li>`).join('')}</ul>` : `<div class="progress-empty"><h3>Mulai dari satu pelajaran</h3><p>Selesaikan bab, jawab kuis, atau ulangi flashcard. Aktivitasmu akan tercatat di sini.</p>${action('Buka materi','notes')}</div>`));
+      const history = section('Riwayat terbaru', window.OmniHtml.fragment(events.length ? `<ul class="study-history" tabindex="0" aria-label="Riwayat terbaru">${events.slice(-20).reverse().map(event=>`<li><div><strong>${escape(labels[event.type]||'Aktivitas belajar')}</strong><p>${escape(event.topic||'Tanpa topik')}</p></div><div><time datetime="${escape(event.day)}">${escape(event.day)}</time><span>${Number(event.points)||0} XP</span></div></li>`).join('')}</ul>` : `<div class="progress-empty"><h3>Mulai dari satu pelajaran</h3><p>Selesaikan bab, jawab kuis, atau ulangi flashcard. Aktivitasmu akan tercatat di sini.</p>${action('Buka materi','notes')}</div>`));
       const activityLayout = document.createElement('div');
       activityLayout.className = 'management-columns';
       activityLayout.append(calendar, history);
