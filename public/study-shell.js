@@ -25,6 +25,7 @@
     };
     compactTools.addEventListener('change', sync);
     sync();
+    bindDisclosure(chooser);
     chooser.addEventListener('click', event => {
       if (!event.target.closest('a[data-view]')) return;
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
@@ -33,15 +34,23 @@
       }
       if (compactTools.matches) chooser.open = false;
     });
-    chooser.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || !compactTools.matches || !chooser.open) return;
-      event.preventDefault();
-      chooser.open = false;
-      summary.focus();
-    });
     return chooser;
   }
 
+  function bindDisclosure(panel) {
+    panel.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !panel.open || !compactTools.matches) return;
+      event.preventDefault();
+      panel.open = false;
+      panel.querySelector('summary').focus();
+    });
+    panel.addEventListener('toggle', () => {
+      if (!panel.open || !compactTools.matches) return;
+      for (const other of document.querySelectorAll(':is(.workspace-tool-chooser,.journey-outline,.study-outline)[open]')) {
+        if (other !== panel) other.open = false;
+      }
+    });
+  }
   compactTools.addEventListener('change', () => {
     for (const outline of document.querySelectorAll('.journey-outline')) outline.open = !compactTools.matches;
   });
@@ -64,6 +73,12 @@
     modeAction.type='button';
     chatMode.append(modeDescription,modeAction);
     center.prepend(chatMode);
+    const start = document.createElement('div');
+    start.className = 'study-chat-start';
+    const prompt = document.createElement('h2');
+    const hint = document.createElement('p');
+    start.append(prompt, hint);
+    center.querySelector('#chatForm').before(start);
     const chapters = document.createElement('nav');
     chapters.className = 'study-chapters';
     chapters.setAttribute('aria-label', 'Daftar bab');
@@ -72,6 +87,7 @@
     const outlineSummary = document.createElement('summary');
     outlineSummary.textContent = 'Daftar bab';
     outline.append(outlineSummary, chapters);
+    bindDisclosure(outline);
     const desktopOutline = matchMedia('(min-width: 1151px)');
     const syncOutline = () => { outline.open = desktopOutline.matches; };
     desktopOutline.addEventListener('change', syncOutline);
@@ -101,7 +117,7 @@
     const context=document.createElement('p');context.className='study-context';h1.after(context);
     return {update(view,source,title,api) {
       document.body.dataset.studyTool=view;
-      if (compactTools.matches) toolChooser.open=false;
+      if (compactTools.matches) toolChooser.open = outline.open = false;
       tools.querySelector('[data-view=video]').hidden=!(/video/.test(source?.meta?.extractionMode || '') || source?.meta?.youtubeUrl);
       workspace.querySelector('#teachingMode').hidden=view!=='chat';
       h1.textContent = source ? title : labels[view] || 'Ruang belajar';
@@ -110,6 +126,9 @@
         : 'Pilih sumber atau gunakan pertanyaan bebas';
       chatMode.hidden=view!=='chat';
       const documentChat = source && api.getChatScope() === 'document';
+      start.hidden = view !== 'chat';
+      prompt.textContent = documentChat ? 'Bagian mana yang ingin kamu bahas?' : 'Apa yang ingin kamu pahami?';
+      hint.textContent = documentChat ? 'Tanyakan konsep, minta contoh, atau bahas latihan dari materi ini.' : 'Tuliskan topik dan apa yang sudah kamu ketahui.';
       modeDescription.textContent=documentChat
         ? 'Berdasarkan materi: '+title+'. Jawaban harus sesuai sumber ini.'
         : 'Tanya umum. Dokumen tersimpan tidak dikirim dalam percakapan ini.';
@@ -122,17 +141,35 @@
         modeAction.dataset.open = 'notes';
       }
       chapters.replaceChildren();
+      const activeChapter = source && api.lessonChapter(source);
       const items = source?.journey?.chapters;
       outlineSummary.textContent = items?.length ? `Daftar bab (${items.length})` : 'Daftar bab';
       if(Array.isArray(items) && items.length) {
+        const scoped = ['summary','cards','quiz','map'].includes(view);
+        if (scoped) {
+          const all = document.createElement('button');
+          all.textContent = 'Seluruh materi';
+          all.setAttribute('aria-current',source.studyScope==='document'?'page':'false');
+          all.onclick = () => {
+            source.studyScope='document';
+            api.persist();
+            api.navigate(view);
+          };
+          chapters.append(all);
+          context.textContent += ' · ' + (api.studyContext(view).title || 'Seluruh materi');
+        }
         items.forEach((chapter,index)=>{
-          const button=document.createElement('button');button.textContent=(index+1)+'. '+chapter.title;
-          button.setAttribute('aria-current',String(source.activeChapter===chapter.id?'page':'false'));
+          const button = document.createElement('button');
+          const number = document.createElement('span');
+          number.textContent = source.completedChapters?.includes(chapter.id) ? '✓' : index + 1;
+          button.append(number, ' ' + chapter.title);
+          button.setAttribute('aria-current',activeChapter?.id===chapter.id && !(scoped && source.studyScope==='document')?'page':'false');
           button.onclick=async()=>{
-            const old=source.activeChapter;button.disabled=true;
-            source.activeChapter=chapter.id;
-            try {await api.persistAsync();api.navigate('journey');}
-            catch(error){source.activeChapter=old;button.disabled=false;status.textContent='Bab belum tersimpan: '+error.message;}
+            button.disabled=true;
+            try {
+              await api.saveSourceFields(source,{activeChapter:chapter.id,studyScope:'chapter'});
+              if (button.isConnected && api.getCurrentSource()===source) api.navigate('journey');
+            } catch(error){button.disabled=false;status.textContent='Bab belum tersimpan: '+error.message;}
           };
           chapters.append(button);
         });
@@ -143,5 +180,5 @@
       const status=document.createElement('p');status.setAttribute('role','status');chapters.append(status);
     }};
   }
-  window.OmniStudyShell={mount,mountMaterialNavigation};
+  window.OmniStudyShell={mount,mountMaterialNavigation,bindDisclosure};
 })();

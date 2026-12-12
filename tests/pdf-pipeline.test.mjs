@@ -48,6 +48,26 @@ before(async () => {
   });
 });
 after(() => child?.kill());
+test('chapter analysis and study share evidence only for the same identity, revision and content', async () => {
+  const body = {sessionId:'chapter-evidence',materialId:'geometry',sourceVersion:2,
+    studyScope:'chapter',chapterId:'first',chapterRevision:1,material:'Radius joins the centre to the boundary of a circle.'};
+  async function post(path,extra={}) {
+    const response = await fetch(base+'/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({...body,...extra})});
+    return response.json();
+  }
+  assert.equal((await post('source/analyze')).cacheHit,false);
+  const result=await post('study',{task:'summary',topic:'UNRELATED_TOPIC',subject:'UNRELATED_TOPIC'});
+  assert.match(result.result,/Fixture summary/);
+  assert.equal(result.sourceAnalysis.cacheHit,true);
+  assert.deepEqual([result.materialId,result.sourceVersion,result.chapterId,result.chapterRevision],['geometry',2,'first',1]);
+  for(const change of [{materialId:'another'},{sourceVersion:3},{chapterId:'second'},{chapterRevision:2},
+    {material:body.material+' Extra context.'},{studyScope:'document',chapterId:undefined,chapterRevision:undefined}]) {
+    assert.equal((await post('source/analyze',change)).cacheHit,false,JSON.stringify(change));
+  }
+  for (const invalid of [{material:''},{chapterId:''},{chapterRevision:0},{studyScope:'document'}])
+    assert.equal((await post('study',{task:'summary',...invalid})).code,'INVALID_STUDY_CHAPTER');
+});
 async function upload(types) {
   const data = new FormData();
   data.append(
@@ -76,6 +96,7 @@ test('scanned PDF routes through page preprocessing and official SDK transport f
   assert.equal(result.ocrUsed, true);
   assert.equal(result.actualModel, 'gemini-3-flash-preview');
   assert.match(result.text, /deterministic test transport/);
+  assert.match(result.text, /A radius joins the centre to the boundary/);
   assert.equal(result.preprocessing[0].page, 1);
   assert.equal(result.preprocessing[0].ocrConfidence, null);
   assert.ok(
@@ -83,6 +104,13 @@ test('scanned PDF routes through page preprocessing and official SDK transport f
       result.preprocessing[0].status
     )
   );
+});
+test('fixture blank OCR cannot erase short native text on a scanned page', async () => {
+  const result = await upload(['sparse','scan']);
+  assert.match(result.text,/\[Halaman 1\]\s+Circle geometry\s+\[unreadable\]\s+\[Halaman 2\]/);
+  assert.equal(result.partialRead,true);
+  assert.equal(result.pageQuality[0].status,'review-needed');
+  assert.equal(result.pageQuality[0].method,'native-text');
 });
 test('mixed PDF keeps native page one and OCR page two in order', async () => {
   const result = await upload(['text', 'scan']);
@@ -139,14 +167,14 @@ test('Office documents, TXT, PNG and JPEG use the real ingestion routes',async()
   doc.file('word/document.xml','<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Dokumen bahasa Indonesia: luas dan keliling.</w:t></w:r></w:p></w:body></w:document>');
   const slides=new JSZip();slides.file('ppt/slides/slide1.xml','<a:t>Slide pertama: rumus luas.</a:t>');slides.file('ppt/slides/slide2.xml','<a:t>Slide kedua: contoh tabel.</a:t>');
   const book=new JSZip();book.file('[Content_Types].xml','<Types/>');book.file('xl/workbook.xml','<workbook><sheets><sheet name="Nilai" r:id="r1"/></sheets></workbook>');book.file('xl/_rels/workbook.xml.rels','<Relationships><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>');book.file('xl/worksheets/sheet1.xml','<worksheet><sheetData><row><c r="A1" t="inlineStr"><is><t>Nilai siswa</t></is></c><c r="B1"><v>98</v></c></row></sheetData></worksheet>');
-  const png=await sharp({create:{width:80,height:100,channels:3,background:'white'}}).png().toBuffer();
+  const png=await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="100"><rect width="600" height="100" fill="white"/><text x="20" y="50" font-size="18">A radius joins the centre to the boundary.</text></svg>')).png().toBuffer();
   for(const [name,bytes,pattern] of [
     ['lesson.docx',await doc.generateAsync({type:'nodebuffer'}),/Dokumen bahasa Indonesia/],
     ['lesson.pptx',await slides.generateAsync({type:'nodebuffer'}),/Slide kedua/],
     ['lesson.xlsx',await book.generateAsync({type:'nodebuffer'}),/Nilai siswa/],
     ['lesson.txt',Buffer.from('Materi teks tanpa layanan AI.'),/tanpa layanan AI/],
-    ['lesson.png',png,/deterministic test transport/],
-    ['lesson.jpg',await sharp(png).jpeg().toBuffer(),/deterministic test transport/],
+    ['lesson.png',png,/A radius joins the centre to the boundary.*deterministic test transport/],
+    ['lesson.jpg',await sharp(png).jpeg().toBuffer(),/A radius joins the centre to the boundary.*deterministic test transport/],
   ]) {const result=await sendFile(name,bytes,{sync:true});assert.equal(result.status,200,JSON.stringify(result.data));assert.match(result.data.text,pattern);}
 });
 test('MP3, WAV, MP4 and MOV reach the multimodal adapter after signature validation',async()=>{

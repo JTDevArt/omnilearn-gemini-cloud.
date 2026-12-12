@@ -75,7 +75,8 @@ const MAX_INLINE_OCR_BYTES = 15 * 1024 * 1024;
 const OCR_PAGE_BATCH_SIZE = 4;
 const fileQueue=new BoundedWorkQueue();let admittedUploads=0;
 
-app.set('trust proxy', 1);
+const trustedProxy = runningOnVercel || process.env.TRUST_PROXY_HOPS === '1';
+app.set('trust proxy', trustedProxy ? 1 : false);
 app.disable('x-powered-by');
 app.use((_req,res,next)=>{res.locals.cspNonce=crypto.randomBytes(18).toString('base64');next();});
 
@@ -112,11 +113,11 @@ app.use('/api', (req, res, next) => {
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
     let invalidOrigin = false;
     if (req.get('origin')) {
-      // Compare hosts, not protocol: TLS-terminating proxies may report http upstream. Accept the proxy's forwarded host too.
       try {
-        const originHost = new URL(req.get('origin')).host.toLowerCase();
-        const hosts = [req.get('host'), String(req.get('x-forwarded-host') || '').split(',')[0]].map(h => h.trim().toLowerCase());
-        invalidOrigin = !hosts.includes(originHost);
+        const origin = new URL(req.get('origin'));
+        const forwarded = trustedProxy && req.get('x-forwarded-host')?.split(',')[0].trim();
+        const host = forwarded || req.get('host');
+        invalidOrigin = origin.host !== host.toLowerCase() || origin.protocol !== req.protocol + ':';
       } catch { invalidOrigin = true; }
     }
     if (req.get('sec-fetch-site') === 'cross-site' || invalidOrigin) {
@@ -125,7 +126,16 @@ app.use('/api', (req, res, next) => {
   }
   next();
 });
-app.use('/api/upload',(req,res,next)=>{if(req.method!=='POST')return next();if(fileQueue.size+admittedUploads>=5)return res.status(429).json({error:'Pemrosesan file sedang penuh. Coba lagi setelah unggahan lain selesai.',code:'FILE_QUEUE_FULL',requestId:req.requestId});admittedUploads++;let released=false;const release=()=>{if(!released){released=true;admittedUploads--;}};res.once('finish',release);res.once('close',release);next();});
+app.post('/api/upload',(req,res,next)=>{
+  if(fileQueue.size+admittedUploads>=5)
+    return res.set('Retry-After','5').status(429).json({error:'Pemrosesan file sedang penuh. Coba lagi setelah unggahan lain selesai.',code:'FILE_QUEUE_FULL',requestId:req.requestId});
+  admittedUploads++;
+  let released=false;
+  const release=()=>{if(!released){released=true;admittedUploads--;}};
+  res.once('finish',release);
+  res.once('close',release);
+  next();
+});
 const uploadJson=express.json({limit:'22mb'});
 const apiJson=express.json({limit:'1mb'});
 const cloudJson=express.json({limit:'12mb'});
@@ -174,7 +184,7 @@ const aiLimiter = rateLimit({
   legacyHeaders: false,
   message: {
     error: 'Batas permintaan AI sementara tercapai. Silakan coba lagi sebentar.',
-    code: 'GEMINI_RATE_LIMIT'
+    code: 'AI_RATE_LIMIT', stage:'ai-admission'
   }
 });
 const uploadLimiter = rateLimit({
@@ -193,7 +203,7 @@ app.use(createAiDailyLimiter());
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_FILE_SIZE, files: 1 }
+  limits: { fileSize: MAX_FILE_SIZE, files: 1, fields: 8, parts: 10, fieldSize: 4096 }
 });
 
 const ALLOWED_EXTENSIONS = new Set(['.pdf', '.docx', '.pptx', '.xlsx', '.txt', '.vtt', '.srt', ...Object.keys(MEDIA_TYPES), ...Object.keys(IMAGE_TYPES)]);
@@ -343,6 +353,7 @@ const aiRequestTimeoutMs = positiveEnvInteger(process.env, 'AI_REQUEST_TIMEOUT_M
 if (aiRequestTimeoutMs < aiAttemptTimeoutMs * 2 + 8000)
   throw new Error('AI_REQUEST_TIMEOUT_MS must reserve two attempts plus 8000ms for admission/backoff.');
 async function generateText({
+  requestIdentity,
   contents, systemInstruction = SYSTEM_INSTRUCTION,
   thinkingLevel = ThinkingLevel.LOW, responseMimeType,
   timeoutMs = aiRequestTimeoutMs, stage = 'gemini-generate', signal, maxOutputTokens = 6000, requestScope, forceRegenerate = false, sourceContext, validateOutput
@@ -353,7 +364,7 @@ async function generateText({
     const { result, model, fallbackUsed, cacheHit } = await providerManager.run({
       stage, timeoutMs:Math.max(timeoutMs, aiRequestTimeoutMs), attemptTimeoutMs:aiAttemptTimeoutMs, signal,
       scope:requestScope,
-      key:requestScope&&!forceRegenerate?sourceHash(JSON.stringify([requestScope,stage,contents,systemInstruction,validThinkingLevel,responseMimeType,maxOutputTokens,sourceContext])):undefined,
+      key:requestScope&&!forceRegenerate?sourceHash(JSON.stringify([requestScope,requestIdentity,stage,contents,systemInstruction,validThinkingLevel,responseMimeType,maxOutputTokens,sourceContext])):undefined,
       cacheSuccess:stage==='chat-generate',
       invoke: async (candidateModel, remainingMs, abortSignal) => {
         const response = await getAI(remainingMs).models.generateContent({
@@ -414,8 +425,26 @@ const sourceIntelligence = new SourceIntelligence({
 });
 const analysisPruner = setInterval(() => sourceIntelligence.prune(), 60000);
 analysisPruner.unref();
-function analyzeSourceRequest(req, text, { allowGenerate = true } = {}) {
+// Chapter tools submit the selected lesson excerpt as material. Never substitute
+// session-cached document text for an empty or ambiguous chapter request.
+function studyChapterRequest(body) {
+  if (body.studyScope === undefined && body.chapterId === undefined) return null;
+  if (body.studyScope === 'document' && body.chapterId === undefined) return null;
+  const {chapterId,chapterRevision,materialId,sourceVersion,material} = body;
+  if (body.studyScope !== 'chapter' || !asText(materialId,64) ||
+      typeof chapterId !== 'string' || !chapterId.trim() || chapterId.length > 180 ||
+      !Number.isSafeInteger(chapterRevision) || chapterRevision < 1 ||
+      !Number.isSafeInteger(sourceVersion) || sourceVersion < 1 ||
+      typeof material !== 'string' || !material.trim() || body.scope === 'general') {
+    throw createApiError('Pilih kembali bab dan materi yang valid.', {
+      status:400,code:'INVALID_STUDY_CHAPTER',stage:'study-validate'
+    });
+  }
+  return {chapterId,chapterRevision};
+}
+function analyzeSourceRequest(req, text, { allowGenerate = true, chapter = null } = {}) {
   return sourceIntelligence.analyze({
+    chapter,
     sessionId: sanitizeSessionId(req.body?.sessionId || req.headers['x-session-id']) || (req.analysisSessionId ||= crypto.randomUUID()),
     sourceId: asText(req.body?.materialId, 64) || (typeof text === 'string' ? sourceHash(text).slice(0, 32) : ''), text,
     version: Math.max(1, Math.min(1000000, Math.floor(Number(req.body?.sourceVersion)) || 1)),
@@ -492,7 +521,7 @@ async function extractPptx(buffer) {
       if (words.length) slides.push(`[Halaman ${index + 1}]\n${words.join(' ')}`);
     }
     return {
-      text: deduplicateExtractedText(slides.join('\n\n')),
+      text: slides.join('\n\n'),
       pageCount: slidePaths.length,
       ocrUsed: false,
       extractionMode: 'pptx-xml'
@@ -617,7 +646,7 @@ async function inspectPdfTextLayer(buffer, signal) {
     const isMixedScan = !allScanned && scannedPageIndices.length > 0 && textPageIndices.length > 0;
 
     return {
-      text: deduplicateExtractedText(combinedText),
+      text: combinedText,
       pageTexts,
       pageStats,
       pageCount: numpages,
@@ -755,15 +784,15 @@ async function extractPdfWithGeminiOcr(buffer, inspection, onProgress = null, si
       const sparseTextLayer = (inspection.pageTexts?.[p - 1] || '').trim();
       let pageFinal = ocrContent;
 
-      if (!pageFinal && sparseTextLayer) {
+      if ((!pageFinal || isBlankOcrPage(pageFinal)) && sparseTextLayer) {
         pageFinal = `${sparseTextLayer}\n\n[unreadable]`;
-      } else if (pageFinal && sparseTextLayer && sparseTextLayer.length >= 10) {
+      } else if (pageFinal && sparseTextLayer) {
         // Only prepend sparse text layer lines that are not already present in the OCR output
         const ocrLower = pageFinal.toLowerCase();
         const missingLines = sparseTextLayer
           .split('\n')
           .map(l => l.trim())
-          .filter(l => l.length > 4 && !ocrLower.includes(l.toLowerCase()));
+          .filter(l => l && !ocrLower.includes(l.toLowerCase()));
         if (missingLines.length > 0) {
           pageFinal = `${pageFinal}\n\n${missingLines.join('\n')}`;
         }
@@ -772,26 +801,39 @@ async function extractPdfWithGeminiOcr(buffer, inspection, onProgress = null, si
       if (!pageFinal) {
         pageFinal = '[unreadable]';
       }
-      mergedPages.push(`[Halaman ${p}]\n\n${deduplicateExtractedText(pageFinal)}`);
+      mergedPages.push(`[Halaman ${p}]\n\n${pageFinal}`);
     } else {
       const textLayerContent = (inspection.pageTexts?.[p - 1] || '').trim();
-      mergedPages.push(`[Halaman ${p}]\n\n${deduplicateExtractedText(textLayerContent || '[blank]')}`);
+      mergedPages.push(`[Halaman ${p}]\n\n${textLayerContent || '[blank]'}`);
     }
   }
 
-  const finalCombined = deduplicateExtractedText(mergedPages.join('\n\n'));
+  const finalCombined = mergedPages.join('\n\n');
   if (interruptedError && !hasReadableOcrText(finalCombined)) throw interruptedError;
   const pageQuality = pageExtractionQuality(mergedPages, targetPages);
-  const partialRead = pageQuality.some(page => page.flags.length > 0);
+  for (const page of targetPages) {
+    const quality = pageQuality[page - 1];
+    if (!collectedOcrMap.has(page)) {
+      quality.method = inspection.pageTexts?.[page - 1] ? 'native-text' : 'unavailable';
+      quality.flags.push('ocr-unavailable');
+    } else if (isBlankOcrPage(collectedOcrMap.get(page)) && inspection.pageTexts?.[page - 1]) {
+      quality.method = 'native-text';
+    }
+  }
+  const review = pageQuality.filter(page => page.flags.length).map(page => page.page);
+  const partialRead = review.length > 0;
   return {
     text: finalCombined,
     pageCount: totalPages,
-    ocrUsed: true,
+    ocrUsed: collectedOcrMap.size > 0,
     ocrRetried,
     extractionMode: isMixed ? 'pdf-hybrid-ocr' : 'pdf-gemini-ocr',
     ocrModel: actualModelUsed,
     preprocessing,pageQuality,partialRead,
-    partialReadNotice:partialRead?'Sebagian halaman memiliki teks sedikit atau tidak pasti. Periksa kualitas per halaman sebelum belajar.':null
+    partialReadNotice: partialRead
+      ? (interruptedError ? 'OCR terhenti. ' : 'Hasil OCR perlu ditinjau. ') +
+        'Periksa halaman ' + review.slice(0,20).join(', ') + (review.length > 20 ? ' dan lainnya.' : '.')
+      : null
   };
 }
 
@@ -834,7 +876,7 @@ async function extractFileContentFromBuffer(fileMeta, buffer, sessionId, onStage
     result={text:transcriptSegments.map(s=>`[${s.start.toFixed(3)}s] ${s.text}`).join('\n'),transcriptSegments,pageCount:1,ocrUsed:false,extractionMode:'user-subtitles'};
   } else if (extension === '.txt') {
     notifyStage('extracting', 3, 'Membaca halaman dan mengekstrak teks TXT…');
-    const text = deduplicateExtractedText(buffer.toString('utf8'));
+    const text = buffer.toString('utf8');
     result = { text, pageCount: 1, ocrUsed: false, extractionMode: 'txt' };
   } else if (extension === '.docx') {
     notifyStage('extracting', 3, 'Membaca halaman dokumen DOCX…');
@@ -842,7 +884,7 @@ async function extractFileContentFromBuffer(fileMeta, buffer, sessionId, onStage
       notifyStage('extracting', 4, 'Mengekstrak teks dari dokumen DOCX…');
       await loadOfficeArchive(buffer);
       const parsed = await mammoth.extractRawText({ buffer });
-      const text = deduplicateExtractedText(String(parsed.value || ''));
+      const text = String(parsed.value || '');
       result = { text, pageCount: 1, ocrUsed: false, extractionMode: 'docx' };
     } catch (_err) {
       throw createApiError('Gagal membaca dokumen DOCX. Pastikan file Word tidak rusak.', {
@@ -941,6 +983,7 @@ function buildCompletedUploadPayload(fileMeta, extracted, requestId) {
     stageLabel: 'Selesai',
     text,
     filename: fileMeta.originalname,
+    mimeType: fileMeta.mimetype || 'application/octet-stream',
     fileSize: fileMeta.size,
     characters,
     truncated,
@@ -948,8 +991,10 @@ function buildCompletedUploadPayload(fileMeta, extracted, requestId) {
     ocrRetried: Boolean(extracted.ocrRetried),
     preprocessing: extracted.preprocessing || [],
     pageQuality: extracted.pageQuality || [],
-    partialRead: Boolean(extracted.partialRead),
-    partialReadNotice: extracted.partialReadNotice || null,
+    partialRead: truncated || Boolean(extracted.partialRead),
+    partialReadNotice: [extracted.partialReadNotice,
+      truncated && 'Hanya ' + MAX_MATERIAL_CHARS + ' karakter pertama tersedia. Periksa file asli.'
+    ].filter(Boolean).join(' ') || null,
     pageCount: Number(extracted.pageCount) || 1,
     extractionMode: extracted.extractionMode || 'text',
     materialId: extracted.materialId || '',
@@ -1115,7 +1160,7 @@ app.post('/api/session/clear', (req, res) => {
 
 app.post('/api/source/analyze', aiLimiter, async (req, res, next) => {
   try {
-    const result = await analyzeSourceRequest(req, req.body?.material);
+    const result = await analyzeSourceRequest(req, req.body?.material, {chapter:studyChapterRequest(req.body || {})});
     res.json({ ...result, requestId: req.requestId });
   } catch (error) { next(error); }
 });
@@ -1171,6 +1216,7 @@ app.post('/api/chat', aiLimiter, async (req, res, next) => {
       responseMimeType: 'text/plain',
       thinkingLevel: depthInfo.depth === 'ADVANCED' ? depthInfo.thinkingLevel : ThinkingLevel.LOW,
       signal: req.aiSignal, stage: 'chat-generate', requestScope:sessionId,
+      requestIdentity:[materialId,req.body.sourceVersion,req.body.chapterId,req.body.chapterRevision],
       sourceContext: rawMaterial || undefined,
     });
 
@@ -1394,8 +1440,9 @@ app.post('/api/study', aiLimiter, async (req, res, next) => {
     const sessionKey = sessionId && materialId ? `${sessionId}:${materialId}` : '';
     const cachedSessionEntry = sessionKey ? sessionMaterialStore.get(sessionKey) : null;
 
-    const material = requestMaterial(req, cachedSessionEntry);
-    const topic = asText(req.body?.topic, 5000);
+    const chapter = studyChapterRequest(req.body);
+    const material = requestMaterial(req, chapter ? null : cachedSessionEntry);
+    const topic = chapter ? '' : asText(req.body?.topic, 5000);
     const conversationInput = req.body?.tutorConversation;
     if (conversationInput !== undefined &&
         (task !== 'journey' || typeof conversationInput !== 'string' || !conversationInput.trim() || conversationInput.length > 12000)) {
@@ -1404,8 +1451,8 @@ app.post('/api/study', aiLimiter, async (req, res, next) => {
       });
     }
     const tutorConversation = conversationInput?.trim() || '';
-    const subject = asText(req.body?.subject, 160);
-    const materialName = asText(req.body?.materialName, 180) || cachedSessionEntry?.filename || '';
+    const subject = chapter ? '' : asText(req.body?.subject, 160);
+    const materialName = chapter ? '' : asText(req.body?.materialName, 180) || cachedSessionEntry?.filename || '';
     const targetLanguage = asText(req.body?.targetLanguage, 80) || 'Bahasa Inggris';
     const difficulty = asText(req.body?.difficulty, 30).toLowerCase() || 'campuran';
     const questionType=asText(req.body?.questionType,30)||'multiple';
@@ -1437,7 +1484,7 @@ app.post('/api/study', aiLimiter, async (req, res, next) => {
       : Math.max(5, Math.min(20, requestedCount));
 
     const outputLanguage = resolveOutputLanguage({ requestedLanguage: req.body?.outputLanguage, materialText: material || tutorConversation || topic });
-    const analysis = material && task !== 'translate' ? await analyzeSourceRequest(req, material) : null;
+    const analysis = material && task !== 'translate' ? await analyzeSourceRequest(req, material, {chapter}) : null;
     let prompt = STUDY_TASKS[task]({
       source,
       count,
@@ -1454,6 +1501,7 @@ app.post('/api/study', aiLimiter, async (req, res, next) => {
     }
     if (['cards','quiz','map','journey'].includes(task)) prompt += '\nEscape LaTeX backslashes as required by JSON.';
     if (analysis) prompt += '\n' + blueprintContext(analysis.blueprint) + '\nMaintain the terminology and conceptual relationships in this shared analysis. Check all generated claims against the original source excerpts. Do not treat automated gate status as a claim of independent fact checking.';
+    if (chapter) prompt += '\nFocus exclusively on this selected chapter. Preserve its terminology and only cite references present in the supplied text.';
     const thinkingLevel = STUDY_THINKING_LEVELS[task] || ThinkingLevel.MEDIUM;
 
     const isStructuredJsonTask = ['quiz','cards','map','journey'].includes(task);
@@ -1464,6 +1512,7 @@ app.post('/api/study', aiLimiter, async (req, res, next) => {
       responseMimeType: isStructuredJsonTask ? 'application/json' : undefined,
       timeoutMs: task === 'research' || task === 'plan' || (task === 'quiz' && count >= 15) ? 55000 : 42000,
       signal: req.aiSignal, stage: `study-${task}`, requestScope:sessionId, forceRegenerate:req.body?.forceRegenerate===true,
+      requestIdentity:[materialId,req.body.sourceVersion,chapter],
       sourceContext: material || (tutorConversation ? '' : undefined),
       validateOutput: (raw, data) => {
         if (task === 'summary') {
@@ -1542,6 +1591,7 @@ app.post('/api/study', aiLimiter, async (req, res, next) => {
     res.json({
       result,
       structuredData,
+      ...(chapter ? {materialId,sourceVersion:req.body.sourceVersion,...chapter} : {}),
       usage, latencyMs,
       fallbackUsed,
       outputLanguage,
@@ -1605,7 +1655,12 @@ app.post('/api/upload', uploadLimiter, handleMultipartUpload, async (req, res, n
     } else if (req.body && typeof req.body.fileBase64 === 'string') {
       originalName = path.basename(String(req.body.filename || 'dokumen'));
       mimeType = String(req.body.mimeType || '').toLowerCase().split(';')[0].trim();
-      fileBuffer = Buffer.from(req.body.fileBase64, 'base64');
+      const encoded = req.body.fileBase64;
+      if (encoded.length > Math.ceil(MAX_FILE_SIZE/3)*4)
+        throw createApiError(maxFileSizeMessage,{status:413,code:'FILE_TOO_LARGE',stage:'upload-validate'});
+      fileBuffer = Buffer.from(encoded, 'base64');
+      if (fileBuffer.toString('base64') !== encoded)
+        throw createApiError('Data file tidak valid.',{status:400,code:'INVALID_BASE64',stage:'upload-validate'});
       req.body.fileBase64 = null;
     } else {
       throw createApiError('Pilih file dokumen terlebih dahulu.', {
@@ -1640,7 +1695,7 @@ app.post('/api/upload', uploadLimiter, handleMultipartUpload, async (req, res, n
       });
     }
 
-    if (mimeType && !ALLOWED_MIME_TYPES.has(mimeType) && !mimeType.startsWith('text/') && !mimeType.includes('pdf') && !mimeType.includes('word') && !mimeType.includes('presentation')) {
+    if (mimeType && !ALLOWED_MIME_TYPES.has(mimeType)) {
       throw createApiError(`Tipe MIME "${mimeType}" tidak didukung. Gunakan dokumen PDF, DOCX, PPTX, TXT, MP3, WAV, MP4, atau MOV.`, {
         status: 415,
         code: 'UNSUPPORTED_FORMAT',
@@ -1648,6 +1703,14 @@ app.post('/api/upload', uploadLimiter, handleMultipartUpload, async (req, res, n
       });
     }
 
+    if (['.txt','.vtt','.srt'].includes(extension)) {
+      try {
+        if (fileBuffer.includes(0)) throw new Error();
+        new TextDecoder('utf-8',{fatal:true}).decode(fileBuffer);
+      } catch {
+        throw createApiError('Gunakan teks UTF-8 yang valid.',{status:415,code:'INVALID_TEXT',stage:'upload-validate'});
+      }
+    }
     // Immediate synchronous validation of PDF header & page structure before creating job
     if (extension === '.pdf') {
       validatePdfSignature(fileBuffer);
@@ -1849,7 +1912,9 @@ app.use((error, req, res, _next) => {
   const rawStatus = Number(error?.status) || 500;
   // Never emit 502/503/504 because container Nginx intercepts them with warmup.html
   const status = (rawStatus === 502 || rawStatus === 503 || rawStatus === 504) ? 500 : rawStatus;
-  const code = error?.code || (status === 429 ? 'GEMINI_RATE_LIMIT' : 'SERVER_ERROR');
+  const code = error?.code || (status === 429 ? 'RATE_LIMIT_EXCEEDED' : 'SERVER_ERROR');
+  if (status === 429)
+    res.set('Retry-After',Number.isFinite(error.retryAt) ? String(Math.max(1,Math.ceil((error.retryAt-Date.now())/1000))) : '5');
   const stage = error?.stage || 'server';
   const message = error?.code && error?.stage ? error.message : status===413?'Ukuran permintaan melampaui batas.':status===400?'Permintaan tidak valid.':'Server mengalami kesalahan saat memproses permintaan.';
 

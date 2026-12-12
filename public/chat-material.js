@@ -11,7 +11,7 @@ export function conversationForLesson(question, answer) {
   return `Pertanyaan: ${prompt}\n\nJawaban tutor: ${answer.trim()}`.slice(0, 12000);
 }
 
-export async function openChatMaterial({trigger, question, answer, context, generate, save, open}) {
+export async function openChatMaterial({trigger, question, answer, context, chapterTitle, generate, save, open}) {
   if (document.querySelector('.chat-material-dialog[open]')) return;
 
   const dialog = node('dialog');
@@ -23,7 +23,8 @@ export async function openChatMaterial({trigger, question, answer, context, gene
     ? 'Materi turunan dari sumber yang sedang dibahas. Sumber asli tetap tersimpan.'
     : 'Draf dari percakapan AI umum. Periksa fakta dan isi bab sebelum menyimpan.');
   const details = node('details');
-  const conversation = conversationForLesson(question, answer);
+  const turn = conversationForLesson(question, answer);
+  const conversation = chapterTitle ? `Bab: ${chapterTitle}\n\n${turn}`.slice(0, 12000) : turn;
   details.append(node('summary', 'Percakapan terpilih'), node('p', conversation));
   const form = node('form');
   const status = node('p', 'Menyusun draf bab…');
@@ -47,6 +48,7 @@ export async function openChatMaterial({trigger, question, answer, context, gene
   dialog.append(heading, provenance, details, form);
   const signal = new AbortController();
   let draft;
+  let loading = false;
   let saving = false;
   let saved;
   let titleField;
@@ -70,13 +72,14 @@ export async function openChatMaterial({trigger, question, answer, context, gene
   }
 
   async function load() {
+    if (loading || draft || !dialog.open) return;
+    loading = true;
     retry.hidden = true;
     status.textContent = 'Menyusun draf bab…';
     try {
       const result = await generate(conversation, signal.signal);
       if (signal.signal.aborted) return;
-      if (!result?.chapters?.length || !result.chapters.every(chapter =>
-        chapter?.id && typeof chapter.title === 'string' && typeof chapter.explanation === 'string')) {
+      if (!validLessonDraft(result)) {
         throw new Error('Draf belum berisi bab yang bisa dibaca.');
       }
       draft = result;
@@ -98,12 +101,14 @@ export async function openChatMaterial({trigger, question, answer, context, gene
       if (signal.signal.aborted) return;
       status.textContent = error.message || 'Draf belum bisa disusun.';
       retry.hidden = false;
+    } finally {
+      loading = false;
     }
   }
   retry.onclick = load;
   form.onsubmit = async event => {
     event.preventDefault();
-    if (saving || !draft) return;
+    if (saving || !draft || !dialog.open) return;
     const title = titleField.value.trim();
     if (!title || sourceFileTitle.test(title) || chapterFields.some(chapter =>
       !chapter.title.value.trim() || !chapter.explanation.value.trim())) {
@@ -134,4 +139,12 @@ export async function openChatMaterial({trigger, question, answer, context, gene
   document.body.append(dialog);
   dialog.showModal();
   await load();
+}
+
+export function validLessonDraft(result) {
+  const filled = value => typeof value === 'string' && Boolean(value.trim());
+  const chapters = result?.chapters;
+  return filled(result?.title) && Array.isArray(chapters) && chapters.length > 0 && chapters.length <= 12 &&
+    chapters.every(c => filled(c?.id) && filled(c.title) && filled(c.explanation)) &&
+    new Set(chapters.map(c => c.id)).size === chapters.length;
 }

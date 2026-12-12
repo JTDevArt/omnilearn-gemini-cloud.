@@ -26,22 +26,31 @@
       row.textContent = `Halaman ${page.page}: ${page.status}${page.flags?.length ? ' · ' + page.flags.join(', ') : ''}. Confidence OCR numerik tidak disediakan.`;
       root.append(row);
     }
+    const run = document.createElement('button');
     if (source.meta?.partialRead || source.meta?.truncated) {
+      const warning = document.createElement('p'), preview = document.createElement('details');
+      warning.textContent = source.meta.partialReadNotice || 'Hanya sebagian teks yang tersedia.';
+      const summary = document.createElement('summary'), text = document.createElement('pre');
+      summary.textContent = 'Periksa teks yang tersedia';
+      text.textContent = source.text;
+      preview.append(summary,text);
+      root.append(warning,preview);
       const label = document.createElement('label'),
         accept = document.createElement('input');
       accept.type = 'checkbox';
       accept.checked = source.acceptPartial === true;
+      run.disabled = !accept.checked;
       label.append(
         accept,
         ' Saya sudah memeriksa teks dan mengizinkan analisis bagian yang tersedia. Bagian hilang belum dianalisis.'
       );
       accept.onchange = () => {
         source.acceptPartial = accept.checked;
+        run.disabled = !accept.checked;
         api.persist();
       };
       root.append(label);
     }
-    const run = document.createElement('button');
     run.textContent = source.blueprint
       ? 'Periksa analisis tersimpan'
       : 'Analisis sumber';

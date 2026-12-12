@@ -5,6 +5,7 @@ const el = (tag, text) => {
   return node;
 };
 export function openMapEditor(map, onSave) {
+  const origin = getTabCacheKey('map');
   let graph = graphFromMap(map),
     selected = graph.rootId,
     history = [structuredClone(graph)],
@@ -35,6 +36,7 @@ export function openMapEditor(map, onSave) {
   async function save() {
     const sequence = ++saveSequence;
     try {
+      if (origin !== getTabCacheKey('map')) throw new Error('Materi atau bab sudah berubah.');
       await onSave(structuredClone(graph));
       if (sequence !== saveSequence) return;
       status.textContent = window.OmniProduct.getCurrentSource()
@@ -235,6 +237,13 @@ window.OmniMapWorkspace.render = (host, map) => {
   toolbar.append(exportButton);
   const viewport = el('div');
   viewport.className = 'map-viewport';
+  viewport.tabIndex = 0;
+  viewport.setAttribute('role', 'region');
+  viewport.setAttribute('aria-label', 'Peta konsep');
+  const controls = el('div');
+  controls.className = 'map-scale';
+  const scale = el('output', '100%');
+  scale.setAttribute('aria-label', 'Skala peta');
   let zoom = 1;
   for (const [label, delta] of [
     ['−', -0.1],
@@ -242,12 +251,16 @@ window.OmniMapWorkspace.render = (host, map) => {
     ['Pas layar', 0],
   ]) {
     const b = el('button', label);
+    if (delta) b.setAttribute('aria-label', delta > 0 ? 'Perbesar peta' : 'Perkecil peta');
     b.onclick = () => {
       zoom = delta ? Math.min(2, Math.max(0.5, zoom + delta)) : 1;
       tree.style.zoom = zoom;
+      scale.textContent = Math.round(zoom * 100) + '%';
     };
-    toolbar.append(b);
+    controls.append(b);
   }
+  controls.append(scale);
+  toolbar.append(controls);
   viewport.onpointerdown = (e) => {
     if (e.target.closest('button,a')) return;
     const x = e.clientX,
@@ -268,6 +281,8 @@ window.OmniMapWorkspace.render = (host, map) => {
       card = el('article'),
       title = el('button', `${node.collapsed ? '▸' : '▾'} ${node.title}`);
     card.className = 'graph-node';
+    if (graph.nodes.some(n => n.parentId === id))
+      title.setAttribute('aria-expanded', String(!node.collapsed));
     title.onclick = async () => {
       try {
         await window.OmniProduct.saveMapGraph(

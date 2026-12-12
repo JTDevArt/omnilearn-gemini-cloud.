@@ -92,7 +92,7 @@
         {},
         { timeoutMs: 10000, stageContext: 'account-config' }
       );
-      if (accountConfig.configured) {
+      if (accountConfig.configured && accountConfig.sessionPresent !== false) {
         const account = await safeRequestJson(
           '/api/account/me',
           {},
@@ -206,14 +206,14 @@
     freeChat,
     freeNote: sessionStorage.getItem('omnilearn-free-note') || '',
   });
-  function saveDurable() {
+  function saveDurable(original) {
     if (!durableAvailable)
       return Promise.reject(new Error('Penyimpanan perangkat tidak tersedia.'));
     const sequence = ++saveSequence;
     pendingWrites++;
     unsavedChanges = true;
     const copy = structuredClone(snapshot());
-    durableWrite = Promise.resolve().then(() => window.OmniLocalLibrary.save(copy));
+    durableWrite = Promise.resolve().then(() => window.OmniLocalLibrary.save(copy, original));
     // Capture immediately: subsequent edits must not change this transaction's value.
     durableWrite = Promise.resolve(durableWrite).then(() => {
       pendingWrites--;
@@ -229,6 +229,7 @@
   const workspace = shell.querySelector('.workspace');
   const studyShell = window.OmniStudyShell.mount(workspace);
   const {lessonTitle,lessonChapter,titleSuggestion} = await import('/lesson-label.js');
+  const {studyContext,validStudyOutput,reviewDecks} = await import('/study-context.js');
   const panel = document.createElement('div');
   const chatHome = document.createComment('Conversation workspace anchor');
   const feedbackHome = document.createComment('Diagnostics workspace anchor');
@@ -248,17 +249,34 @@
     leaderboard: 'M8 3h8v7a4 4 0 0 1-8 0ZM8 5H3v3c0 3 3 4 5 4M16 5h5v3c0 3-3 4-5 4M12 14v7M7 21h10',
     updates: 'M5 5h14v16H5ZM8 3v4M16 3v4M8 11h8M8 15h5',
     profile: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a8 6 0 0 1 16 0v2',
+    pinned: 'M14 3l7 7-3 1-4 5v4L4 10h4l5-4ZM9 15l-6 6',
+    help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 5 2.2c-1 .8-2 1-2 2.8m0 3v.1',
+    account: 'M6 18a4 4 0 0 1-1-7.9 7 7 0 0 1 13.7-1.2A4.6 4.6 0 0 1 18 18Z',
+    privacy: 'M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5ZM9 12l2 2 4-5',
+    logout: 'M10 3H4v18h6m5-14 5 5-5 5m5-5H9',
+    menu: 'M3 6h18M3 12h18M3 18h18',
+    close: 'M6 6l12 12M6 18 18 6',
+    moon: 'M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z',
+    sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5',
   };
-  sidebar.innerHTML = window.OmniHtml.sanitize(`<a class="wordmark" href="/">✳ omni<span>learn</span></a><nav aria-label="Menu utama">${Object.entries(
-    Object.fromEntries(['home','dashboard','subjects','notes','exams','streaks','leaderboard','updates','profile'].map(id => [id, views[id]]))
-  )
-    .map(
-      ([id, [, label]]) =>
-        `<a href="/dashboard?view=${id}" data-view="${id}" data-tooltip="${label}" aria-label="${label}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${navigationIcons[id]}"/></svg>${label}</a>`
-    )
-    .join(
-      ''
-    )}</nav><div class="sidebar-bottom"><a href="/dashboard?view=pinned" data-view="pinned">Disematkan</a><a href="/dashboard?view=help" data-view="help">Bantuan</a><a href="/dashboard?view=account" data-view="account">Akun</a><label>Tema <select data-theme-select aria-label="Tema"><option value="system">Ikuti perangkat</option><option value="light">Terang</option><option value="dark">Gelap</option></select></label><button id="shellTheme" hidden>◐ Tema</button><button id="shellLogout">Keluar</button><p>Pustaka pribadi · v1.0.0 dalam pengembangan</p></div>`);
+  const shellIcon = id => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${navigationIcons[id]}"/></svg>`;
+  function sidebarLink(id) {
+    const label = id === 'account' ? 'Akun' : views[id][1];
+    return `<a href="/dashboard?view=${id}" data-view="${id}" data-tooltip="${label}" aria-label="${label}">${shellIcon(id)}${label}</a>`;
+  }
+  sidebar.innerHTML = window.OmniHtml.sanitize(`
+    <a class="wordmark" href="/"><img src="/assets/omnilearn-study-mark.svg" width="34" height="34" alt="">omni<span>learn</span></a>
+    <nav aria-label="Menu utama">
+      <span class="nav-group">Belajar</span>
+      ${['home', 'dashboard', 'subjects', 'notes', 'exams'].map(sidebarLink).join('')}
+      <span class="nav-group">Aktivitas</span>
+      ${['streaks', 'leaderboard', 'updates', 'profile'].map(sidebarLink).join('')}
+    </nav>
+    <div class="sidebar-bottom">
+      ${['pinned', 'help', 'account', 'privacy'].map(sidebarLink).join('')}
+      <label>Tema <select data-theme-select aria-label="Tema"><option value="system">Ikuti perangkat</option><option value="light">Terang</option><option value="dark">Gelap</option></select></label>
+      <button id="shellLogout">${shellIcon('logout')}Keluar</button>
+    </div>`);
   document.body.prepend(sidebar);
   const main = document.querySelector('main');
   main.id = 'appMain';
@@ -270,7 +288,7 @@
   sidebar.before(skipLink);
   const closeSidebar = document.createElement('button');
   closeSidebar.className = 'menu-product secondary';
-  closeSidebar.textContent = 'Tutup menu ×';
+  closeSidebar.append(window.OmniHtml.fragment(shellIcon('close')));
   closeSidebar.setAttribute('aria-label', 'Tutup navigasi');
   closeSidebar.addEventListener('click', () => {
     setDrawer(false, true);
@@ -278,16 +296,15 @@
   sidebar.prepend(closeSidebar);
   const top = document.createElement('header');
   top.className = 'product-top';
-  top.innerHTML =
-    '<button class="secondary" id="productMenu" type="button" aria-label="Menu navigasi" aria-expanded="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><span class="workspace-view-label"></span><button class="secondary home-mode-switch" id="homeModeSwitch" type="button"></button><input type="search" id="sourceSearch" aria-label="Cari sumber belajar" placeholder="Cari sumber belajarmu…"><button class="secondary" id="productTheme" type="button" aria-label="Ganti tema"><span data-theme-icon aria-hidden="true">◐</span></button>';
+  top.innerHTML = window.OmniHtml.sanitize(`
+    <button class="secondary" id="productMenu" type="button" aria-label="Menu navigasi" aria-expanded="true">${shellIcon('menu')}</button>
+    <span class="workspace-view-label"></span>
+    <input type="search" id="sourceSearch" aria-label="Cari sumber belajar" placeholder="Cari sumber belajarmu…">
+    <button class="secondary home-mode-switch" id="homeModeSwitch" type="button"></button>
+    <button class="secondary" id="productTheme" type="button" aria-label="Ganti tema">${shellIcon('moon')}${shellIcon('sun')}</button>
+    <a class="master-profile" href="/dashboard?view=profile" data-view="profile"></a>`);
   document.body.insertBefore(top, main);
-  const profileLink=document.createElement('a');profileLink.className='master-profile';profileLink.href='/dashboard?view=profile';profileLink.dataset.view='profile';profileLink.textContent=profile.name || 'Profil';top.append(profileLink);
-  sidebar.querySelector('#shellTheme').onclick = () => window.OmniTheme?.cycle();
-  const privacyLink = document.createElement('a');
-  privacyLink.href = '/dashboard?view=privacy';
-  privacyLink.dataset.view = 'privacy';
-  privacyLink.textContent = 'Privasi & data';
-  sidebar.querySelector('[data-view=account]').after(privacyLink);
+  window.OmniDashboard.updateProfile(profile.name);
   const homeModeSwitch = top.querySelector('#homeModeSwitch');
   homeModeSwitch.onclick = () => navigate(current === 'home' ? 'dashboard' : 'home');
   sidebar.querySelector('#shellLogout').onclick = async () => {
@@ -302,16 +319,18 @@
   materialNav.setAttribute('aria-label', 'Workspace materi');
   materialNav.innerHTML = window.OmniHtml.sanitize(['journey','note-editor','map','quiz','cards','sources','chat','podcast','sticky','video'].map(id => `<a href="/dashboard?view=${id}" data-view="${id}">${id === 'journey' ? 'Belajar' : id === 'note-editor' ? 'Catatan' : views[id][1]}</a>`).join(''));
   materialNav.insertAdjacentHTML('beforeend','<details class=more-tools><summary>Alat lainnya</summary><div>'+['summary','research','translate','plan','recovery'].map(id=>`<a href="/dashboard?view=${id}" data-view="${id}">${({summary:'Ringkasan',research:'Riset',translate:'Terjemahan',plan:'Rencana belajar',recovery:'Permintaan tersimpan'})[id]}</a>`).join('')+'</div></details>');
-  const mobile = matchMedia('(max-width:700px)');
+  const mobile = matchMedia('(max-width:820px)');
   sidebar.id='primarySidebar';
   sidebar.querySelector('.wordmark').setAttribute('aria-label', 'OmniLearn');
   const menu=top.querySelector('#productMenu');menu.setAttribute('aria-controls',sidebar.id);
   const sidebarPreference = 'omnilearn-sidebar-compact';
-  try { document.body.classList.toggle('dashboard-collapsed', localStorage.getItem(sidebarPreference) === 'true'); } catch {}
+  let compact = false;
+  try { compact = localStorage.getItem(sidebarPreference) === 'true'; } catch {}
   const backdrop=document.createElement('button');backdrop.className='navigation-backdrop';backdrop.setAttribute('aria-label','Tutup navigasi');backdrop.hidden=true;document.body.append(backdrop);
   function syncDrawer() {
     const open=mobile.matches && document.body.classList.contains('dashboard-drawer');
-    const expanded=mobile.matches?open:!document.body.classList.contains('dashboard-collapsed');
+    document.body.classList.toggle('dashboard-collapsed', !mobile.matches && compact);
+    const expanded = mobile.matches ? open : !compact;
     const hidden=mobile.matches && !open;
     sidebar.inert=hidden;sidebar.setAttribute('aria-hidden',String(hidden));menu.setAttribute('aria-expanded',String(expanded));backdrop.hidden=!open;
     menu.title=mobile.matches?(open?'Tutup navigasi':'Buka navigasi'):(expanded?'Ringkas sidebar':'Lebarkan sidebar');
@@ -397,9 +416,7 @@
       toast('Pilihan alat belum tersimpan.');
     }
   });
-  const persist = () => {
-    unsavedChanges = true;
-    if (durableAvailable) saveDurable();
+  const publishSnapshot = () => {
     window.OmniAccounts?.changed();
     try {
       sessionStorage.setItem(key, JSON.stringify(sources));
@@ -412,6 +429,30 @@
       return false;
     }
   };
+  const persist = () => {
+    unsavedChanges = true;
+    if (durableAvailable) saveDurable();
+    return publishSnapshot();
+  };
+  // Keep rejected edits out of session recovery and account sync.
+  async function saveSourceFields(source, changes) {
+    if (!sources.includes(source)) throw new Error('Sumber tidak lagi tersedia.');
+    const previous = {...source};
+    for (const [key,value] of Object.entries(changes)) {
+      if (value === undefined) delete source[key];
+      else source[key] = value;
+    }
+    try { await saveDurable(); }
+    catch (error) {
+      for (const key of Object.keys(changes)) {
+        if (source[key] !== changes[key]) continue;
+        if (Object.hasOwn(previous,key)) source[key] = previous[key];
+        else delete source[key];
+      }
+      throw error;
+    }
+    publishSnapshot();
+  }
   const persistAsync = () => {
     persist();
     return durableAvailable ? durableWrite : Promise.reject(new Error('Belum tersimpan di perangkat. Ekspor cadangan sebelum menutup tab.'));
@@ -456,10 +497,12 @@
       acceptPartial: source?.acceptPartial === true,
     };
   }
-  async function ensureAnalysis(signal) {
+  async function ensureAnalysis(signal,context) {
     const source = sources.find((source) => source.id === materialId);
     if (!source) throw new Error('Pilih materi terlebih dahulu.');
     if (!source.text?.trim()) throw new Error('Tinjau teks sumber sebelum meminta analisis.');
+    if (sourceRequest().sourcePartial && !source.acceptPartial)
+      throw new Error('Periksa teks sebagian di Analisis & bukti atau revisi teks sumber terlebih dahulu.');
     const version = source.version;
     const language = $('outputLanguage').value;
     // The server may have restarted since the local blueprint was saved. Always
@@ -472,7 +515,8 @@
         body: JSON.stringify({
           sessionId,
           materialId: source.id,
-          material: source.text,
+          material: context?.material ?? source.text,
+          ...context?.fields,
           outputLanguage: language,
           ...sourceRequest(),
         }),
@@ -483,10 +527,13 @@
         externalSignal: signal,
       }
     );
-    if (source.version !== version || source.id !== materialId)
+    if (!sources.includes(source) || source.version !== version || source.id !== materialId)
       throw new Error(
         'Materi berubah selama analisis. Ulangi dari sumber aktif.'
       );
+    signal?.throwIfAborted();
+    // Only full-document evidence belongs in the source review panel.
+    if (context?.fields.chapterId) return result.blueprint;
     source.blueprint = result.blueprint;
     source.blueprintLanguage = language;
     persist();
@@ -502,29 +549,21 @@
       toast('Statistik sesi belum bisa disimpan.');
     }
   }
-  let freeDeck = [],
-    freeReviews = {};
-  function renderDeck(cards) {
+  function renderDeck(cards,entry) {
     if (!window.OmniWorkbench) return false;
-    const source = sources.find((s) => s.id === materialId);
+    const source = sources.find(s=>s.id===materialId);
+    const owner = entry?.deck ? entry : source || {};
+    const scope = entry ? getTabCacheKey('cards').replace(/^ai4-v\d+\|/, '') : materialId;
     window.OmniWorkbench.installFlashcards(toolOutput, {
-      cards: source ? (source.deck || cards) : (freeDeck.length ? freeDeck : cards),
-      reviews: source ? (source.reviews || {}) : freeReviews,
-      session: source?.reviewSession,
-      onSessionChange(session) { if (source) { source.reviewSession = session; persist(); } },
-      onCardsChange(updated) {
-        if (source) source.deck = updated;
-        else freeDeck = updated;
-        persist();
-      },
+      cards:owner.deck || cards, reviews:owner.reviews || {}, session:owner.reviewSession,
+      onSessionChange(session) { owner.reviewSession = session; persist(); },
+      onCardsChange(updated) { owner.deck = updated; persist(); },
       onReview(updated, meta) {
-        if (source) {
-          source.reviews = updated;
-          persist();
-        } else freeReviews = updated;
+        owner.reviews = updated;
+        persist();
         if (meta?.type === 'grade')
           record({
-            id: `review:${materialId}:${meta.review.reviewedAt}:${meta.card.front}`,
+            id: `review:${scope}:${meta.review.reviewedAt}:${meta.card.front}`,
             type: 'review',
             topic: materialName,
           });
@@ -533,6 +572,24 @@
     return true;
   }
   window.OmniProduct = {
+    validStudyOutput,
+    studyContext: task => studyContext(sources.find(s=>s.id===materialId),task),
+    openDueDeck(id) {
+      const source = sources.find(s=>s.id===id);
+      const deck = reviewDecks(source).find(item=>item.deck.some(card=>{
+        const review = item.reviews?.[JSON.stringify([card.front,card.back])];
+        return !review || review.dueAt <= Date.now();
+      }));
+      if (!deck || !selectSource(id)) return;
+      source.studyScope = deck.chapterId ? 'chapter' : 'document';
+      if (deck.chapterId) source.activeChapter = deck.chapterId;
+      if (deck.settings) {
+        $('cardsCount').value = deck.settings.count;
+        $('outputLanguage').value = deck.settings.outputLanguage;
+      }
+      persist();
+      navigate('cards');
+    },
     lessonTitle,
     lessonChapter,
     getSource: id => sources.find(source => source.id === id),
@@ -547,11 +604,13 @@
     async renameLesson(id, title) {
       const source=sources.find(item=>item.id===id);
       const {saveLessonTitle}=await import('/lesson-label.js');
-      const savedTitle = await saveLessonTitle(source,title,persistAsync);
+      const savedTitle = await saveLessonTitle(source,title,() => saveDurable());
+      publishSnapshot();
       renderMaterialBadgeAndSidebar();
       return savedTitle;
     },
     persistAsync,
+    saveSourceFields,
     storageStatus: () => ({pendingWrites, unsavedChanges}),
     openRecorder(button) { return recordAudio(button); },
     mountDashboardChat(host) {
@@ -565,6 +624,7 @@
       if (scope === 'document' && !sources.some(s => s.id === materialId)) return false;
       capture();
       chatScope = scope;
+      saveSessionState();
       cancelActiveStudyRequest(); materialVersion++;
       $('retryChat').hidden = true;
       renderChatHistory(scope === 'general' ? freeChat : chatHistory);
@@ -580,16 +640,19 @@
     chatRequestContext() {
       const scope = window.OmniProduct.getChatScope();
       const source = scope === 'document' ? sources.find(s => s.id === materialId) : null;
+      const chapter = source?.studyScope === 'document' ? null : lessonChapter(source);
       return {
         scope, history: (source ? chatHistory : freeChat).slice(-24),
         material: source?.text || '', materialId: source?.id || '',
         materialName: source ? lessonTitle(source) : '',
         ...(source ? sourceRequest() : {sourceVersion: undefined, sourcePartial: false, acceptPartial: false}),
+        chapterId: chapter?.id,
+        chapterRevision: chapter ? chapter.studyRevision || 1 : undefined,
         learningContext: source ? window.OmniProduct.context() : {chapter:null},
       };
     },
-    commitChatExchange(message, answer) {
-      const exchange = [{role:'user',content:message},{role:'assistant',content:answer}];
+    commitChatExchange(message, answer, chapterId) {
+      const exchange = [{role:'user',content:message},{role:'assistant',content:answer,chapterId}];
       if (window.OmniProduct.getChatScope() === 'general') {
         freeChat = [...freeChat, ...exchange].slice(-24);
         if (!materialText.trim()) { chatHistory = freeChat; saveSessionState(); }
@@ -673,6 +736,7 @@
       }
     },
     async retryTask(id) {
+      if (busy || uploadInFlight) return;
       const task = pendingTasks.find((task) => task.id === id);
       if (!task) return;
       if (task.retryAt > Date.now())
@@ -685,7 +749,17 @@
         throw new Error(
           'Versi sumber berubah. Pulihkan versi yang sesuai atau buat permintaan baru.'
         );
-      if (source) selectSource(source.id);
+      if (source) {
+        if (task.body.chapterId && !source.journey?.chapters?.some(c => c.id === task.body.chapterId &&
+            (!task.body.chapterRevision || (c.studyRevision || 1) === task.body.chapterRevision)))
+          throw new Error('Bab berubah. Buka kembali materi dan buat pertanyaan baru.');
+        if (!selectSource(source.id)) return;
+        if (task.body.chapterId) {
+          source.activeChapter = task.body.chapterId;
+          source.studyScope = 'chapter';
+        }
+        if (task.route === '/api/study') source.studyScope = task.body.chapterId ? 'chapter' : 'document';
+      }
       else {
         capture();
         materialText = '';
@@ -705,17 +779,17 @@
         ['targetLanguage', 'targetLanguage'],
       ])
         if (task.body[field] && $(id)) $(id).value = task.body[field];
-      if (task.body.count)
+      if (task.body.count && ['cards','quiz'].includes(task.body.task))
         $(task.body.task === 'cards' ? 'cardsCount' : 'quizCount').value =
           task.body.count;
-      pendingTasks = pendingTasks.filter((t) => t.id !== id);
-      persist();
-      chatInput.value = task.body.message || task.body.topic || '';
+      if (task.route === '/api/chat' || !source) chatInput.value = task.body.message || task.body.topic || '';
       if (task.route === '/api/chat') {
         navigate('chat');
-        await sendChat();
+        if (await sendChat() && pendingTasks.includes(task)) window.OmniProduct.removeTask(id);
       } else {
         navigate(task.body.task);
+        if (await runTool(task.body.task,source ? '' : task.body.topic,true) && pendingTasks.includes(task))
+          window.OmniProduct.removeTask(id);
       }
     },
     addSource(input) {
@@ -751,6 +825,7 @@
           origin: original ? 'tutor-source' : 'tutor-general',
           ...(original ? {
             parentSourceId: original.id, parentSourceVersion: original.version,
+            parentChapterId: context.chapterId,
             partialRead: Boolean(original.meta?.partialRead || original.meta?.truncated),
           } : {}),
         },
@@ -766,19 +841,26 @@
     },
     async stageUpload(file, id) {
       if (!durableAvailable) throw new Error('Penyimpanan perangkat tidak tersedia. Aktifkan penyimpanan sebelum mengunggah.');
-      let source = sources.find(source => source.id === id);
-      if (!source) {
-        source = {id,name:file.name,text:'',meta:{uploadState:'queued',fileSize:file.size},version:1,
-          createdAt:Date.now(),notes:'',subject:profile.subject || '',analysisSchema:'forge-1'};
-        sources.unshift(source);
+      const existing = sources.find(source => source.id === id);
+      if (existing) {
+        if (existing.version !== 1 || existing.meta.uploadState === 'completed')
+          throw new Error('Sumber sudah diperbarui.');
+        return;
       }
-      await window.OmniLocalLibrary.saveFile(id, 1, file);
-      source.hasOriginal = true;
-      await persistAsync();
+      const source = {id,name:file.name,text:'',version:1,hasOriginal:true,
+        meta:{uploadState:'queued',fileSize:file.size,mimeType:file.type || 'application/octet-stream',lastModified:file.lastModified},
+        createdAt:Date.now(),notes:'',subject:profile.subject || '',analysisSchema:'forge-1'};
+      sources.unshift(source);
+      try { await saveDurable({key:id + ':1',file}); }
+      catch (error) {
+        sources = sources.filter(item => item !== source);
+        throw error;
+      }
+      publishSnapshot();
     },
     async uploadState(id, state, error = '') {
       const source = sources.find(source => source.id === id);
-      if (!source) return;
+      if (!source || source.meta.uploadState === 'completed') return;
       source.meta.uploadState = state;
       source.meta.uploadError = String(error).slice(0,1000);
       await persistAsync();
@@ -786,11 +868,20 @@
     async finishUpload(id, data) {
       const source = sources.find(source => source.id === id);
       if (!source) throw new Error('Sumber unggahan tidak ditemukan.');
+      if (source.version !== 1 || source.meta.uploadState === 'completed')
+        throw new Error('Versi sumber berubah. Hasil lama tidak diterapkan.');
       const {text,filename,materialId:serverMaterialId,...meta} = data;
       if (typeof text !== 'string' || !text.trim()) throw new Error('Tidak ada teks yang dapat diekstrak. File asli tetap tersedia.');
-      source.text = text.slice(0,50000);
-      source.meta = {...meta, serverMaterialId, uploadState:'completed'};
-      await persistAsync();
+      await saveSourceFields(source, {
+        text:text.slice(0,50000),
+        meta:{...source.meta,...meta,serverMaterialId,uploadState:'completed',uploadError:''},
+      });
+      if (source.id === materialId) {
+        materialText = source.text;
+        materialMeta = source.meta;
+        saveSessionState();
+        renderMaterialBadgeAndSidebar();
+      }
       return source;
     },
     async importLibrary(next, files) {
@@ -883,6 +974,10 @@
       }
     },
     getCurrentSource: () => sources.find((s) => s.id === materialId),
+    currentQuiz() {
+      const entry = window.OmniProduct.getSavedTool(getTabCacheKey('quiz'));
+      return entry?.quizState || entry?.quizV4;
+    },
     getSavedTool(cacheKey) {
       return sources.find((s) => s.id === materialId)?.generated?.[
         cacheKey.replace(/^ai4-v\d+\|/, '')
@@ -892,23 +987,16 @@
       const source = sources.find((s) => s.id === materialId);
       if (source) {
         source.generated ||= {};
+        if (!entry.studyScope) Object.assign(entry,studyContext(source,'map').fields);
         source.generated[cacheKey.replace(/^ai4-v\d+\|/, '')] = entry;
         return persist();
       }
     },
-    setDeck(cards) {
-      const source = sources.find((s) => s.id === materialId);
-      if (source) source.deck = cards;
-      else freeDeck = cards;
-      persist();
-    },
     context() {
       const source = sources.find((s) => s.id === materialId);
-      const chapter = source?.journey?.chapters?.find(
-        (c) => c.id === source.activeChapter
-      );
+      const chapter = source?.studyScope === 'document' ? null : lessonChapter(source);
       return {
-        profile,
+        profile: {education: profile.education, subject: profile.subject, goal: profile.goal},
         chapter: chapter
           ? { title: chapter.title, explanation: chapter.explanation }
           : null,
@@ -918,19 +1006,23 @@
   if (materialText && !sources.some((source) => source.id === materialId))
     capture();
   function selectSource(id, force = false) {
-    if (busy || uploadInFlight) return false;
     const source = sources.find((s) => s.id === id);
     if (!source) return false;
+    if (materialId !== id || force) interruptTool();
+    if (busy || uploadInFlight) return false;
     if (materialId === id && !force) {
       return chatScope === 'document' || window.OmniProduct.setChatScope('document');
     }
     chatScope = 'document';
     const previous = sources.find((s) => s.id === materialId);
+    if (chatRetry && chatInput.value === chatRetry.message) chatInput.value = '';
+    chatRetry = null;
     if (previous && previous.id !== source.id)
       previous.chat = chatHistory.slice(-24);
     cancelActiveStudyRequest();
     materialVersion++;
     tabViewCache.clear();
+    toolOutput.replaceChildren();
     $('retryChat').hidden = true;
     materialText = source.text;
     materialName = source.name;
@@ -1042,42 +1134,45 @@
       async revise(source, text) {
         if (busy || uploadInFlight)
           throw new Error('Tunggu proses yang sedang berlangsung.');
-        const { versions, ...old } = structuredClone(source);
-        (source.versions ||= []).push({ ...old, archivedAt: Date.now() });
-        source.text = text;
-        source.version++;
-        source.updatedAt = Date.now();
-        source.meta = {
+        const { versions = [], ...old } = source;
+        const truncated = !!source.meta?.truncated;
+        const partialRead = truncated || /\[(?:unclear|unreadable(?: page)?|halaman kosong atau teks tidak terbaca)\]|�/i.test(text);
+        const meta = {
           ...source.meta,
-          partialRead: false,
-          partialReadNotice: null,
-          truncated: false,
+          partialRead,
+          partialReadNotice: truncated ? 'Teks asli terpotong. Periksa revisi dan file asli.' :
+            partialRead ? 'Teks revisi masih memuat bagian tidak terbaca.' : null,
+          truncated,
           pageQuality: [],
           characters: text.length,
           extractionMode: 'user-revised-text',
           ...(source.meta?.uploadState ? {uploadState: 'completed', uploadError: ''} : {}),
         };
+        const changes = {
+          versions:[...versions,{...structuredClone(old),archivedAt:Date.now()}],
+          text,meta,version:source.version + 1,updatedAt:Date.now(),generated:{},chat:[],
+        };
         for (const field of [
           'blueprint',
           'blueprintLanguage',
-          'generated',
+          'acceptPartial',
           'journey',
           'journeyOriginal',
           'practiceDrafts',
+          'chapterDrafts',
+          'chapterWork',
+          'studyScope',
           'reviewSession',
           'podcastText',
           'activeChapter',
           'completedChapters',
           'deck',
           'reviews',
-          'chat',
           'hasOriginal',
         ])
-          delete source[field];
-        source.generated = {};
-        source.chat = [];
+          changes[field] = undefined;
+        await saveSourceFields(source, changes);
         selectSource(source.id, true);
-        if (durableAvailable) await durableWrite;
         sourcesView(current === 'learn');
       },
     };
@@ -1121,7 +1216,7 @@
         conceptMapState = structuredClone(
           window.OmniProduct.getSavedTool(getTabCacheKey('map'))
             ?.conceptMapState || {
-            centralTopic: lessonTitle(active),
+            centralTopic: studyContext(active,'map').title || lessonTitle(active),
             summary: '',
             branches: [],
             relationships: [],
@@ -1194,23 +1289,36 @@
       });
     }
   }
+  function studyDraft(source, context) {
+    if (!context.fields.chapterId) return source;
+    const work = source.chapterWork ||= {};
+    return work['chapter:'+context.fields.chapterId] ||= {};
+  }
+  function scopedOutput() {
+    return ['summary','quiz','cards','map']
+      .map(task=>window.OmniProduct.getSavedTool(getTabCacheKey(task)))
+      .filter(entry=>entry?.markdown)
+      .sort((a,b)=>(b.generatedAt || 0)-(a.generatedAt || 0))[0]?.markdown || '';
+  }
   function notesView() {
     const source = sources.find((s) => s.id === materialId);
+    const context = studyContext(source,'note-editor');
+    const draft = studyDraft(source,context);
     if (window.OmniWorkbench) {
-      let value = source?.notes || '';
+      let value = draft?.notes || '';
       try {
         if (!source)
           value = sessionStorage.getItem('omnilearn-free-note') || '';
       } catch {}
       window.OmniWorkbench.installNotes(panel, {
         value,
-        sourceName: source?.name || 'Catatan bebas',
+        sourceName: source ? [lessonTitle(source),context.title].filter(Boolean).join(' · ') : 'Catatan bebas',
         storageLabel: durableAvailable
           ? 'Tersimpan di browser perangkat ini.'
           : 'Tersimpan sementara di tab ini.',
         async onSave(value) {
           if (source) {
-            source.notes = value;
+            draft.notes = value;
             if (!persist())
               throw new Error(
                 'Penyimpanan penuh; ekspor catatan untuk menyimpannya.'
@@ -1225,7 +1333,7 @@
           if (durableAvailable) await durableWrite;
         },
         onAssist(action, value) {
-          lastOutput = value;
+          if (!window.OmniProduct.setChatScope(source ? 'document' : 'general')) return;
           const instruction =
             {
               summarize: 'Ringkas catatan ini',
@@ -1243,11 +1351,11 @@
     const editor = panel.querySelector('#noteEditor');
     try {
       editor.value =
-        source?.notes || sessionStorage.getItem('omnilearn-free-note') || '';
+        source ? draft.notes || '' : sessionStorage.getItem('omnilearn-free-note') || '';
     } catch {}
     editor.addEventListener('input', () => {
       if (source) {
-        source.notes = editor.value;
+        draft.notes = editor.value;
         persist();
       } else
         try {
@@ -1394,11 +1502,15 @@
     const formats =
       capabilities?.extensions?.join(', ').toUpperCase() ||
       'PDF, DOCX, PPTX, XLSX, TXT, PNG, JPEG, MP3, M4A, WAV, WEBM, MP4';
-    panel.innerHTML = window.OmniHtml.sanitize(`<h1>Pengaturan sesi</h1><p>Sumber, catatan, dan riwayat tersimpan di browser ini. Buka Akun & cloud untuk sinkronisasi jika penyedianya sudah dikonfigurasi.</p><div class="panel-actions"><button data-theme-setting>Ganti tema</button><button data-delete-session>Hapus data perangkat</button></div><h3>Privasi dan AI</h3><p>Materi dikirim ke Gemini saat diproses. Periksa fakta penting dan gunakan materi yang boleh dibagikan kepada penyedia AI.</p><h3>Format yang tersedia</h3><p>Upload ${formats} hingga ${formatFileSize(window.OmniCapabilities?.maxFileBytes || 15 * 1024 * 1024)}. Caption otomatis memerlukan izin resmi YouTube; transkrip manual dan SRT/VTT tetap tersedia.</p>`);
+    panel.innerHTML = window.OmniHtml.sanitize(`<header class="master-heading"><div><h1>Pengaturan sesi</h1><p>Sesuaikan tampilan dan cara tutor membantumu.</p></div><button data-open="profile">Profil pelajar</button></header>
+      <div class="preferences-layout"><aside><h2>Privasi dan AI</h2><p>Materi dikirim ke Gemini saat diproses. Periksa fakta penting dan gunakan materi yang boleh dibagikan kepada penyedia AI.</p><h3>Format yang tersedia</h3><p>Upload ${formats} hingga ${formatFileSize(window.OmniCapabilities?.maxFileBytes || 15 * 1024 * 1024)}. Caption otomatis memerlukan izin resmi YouTube. Transkrip manual dan SRT/VTT tetap tersedia.</p>
+      <h3>Data perangkat</h3><p>Sumber, catatan, dan riwayat tersimpan di browser ini.</p>
+      <div class="panel-actions"><button data-open="account">Akun &amp; cloud</button><button data-delete-session>Hapus data perangkat</button></div></aside></div>`);
     const form = document.createElement('form');
     form.className = 'profile-form';
-    form.innerHTML = window.OmniHtml.sanitize(`<h2>Preferensi belajar (opsional)</h2><p>Disimpan di perangkat; bukan akun atau profil psikologis.</p><label>Nama panggilan<input name="learnerName" maxlength="50" value="${html(profile.name || '')}"></label><label>Jenjang pendidikan<input name="education" maxlength="100" value="${html(profile.education || '')}"></label><label>Mata pelajaran<input name="subject" maxlength="100" value="${html(profile.subject || '')}"></label><label>Target belajar<input name="goal" maxlength="200" value="${html(profile.goal || '')}"></label><label>Mode tutor<select name="teachingMode">${teaching.innerHTML}</select></label><label>Tema<select name="theme" data-theme-select><option value="system">Ikuti sistem</option><option value="light">Terang</option><option value="dark">Gelap</option></select></label><button class="primary">Simpan preferensi</button><p role="status" data-profile-status></p>`);
-    panel.prepend(form);
+    form.innerHTML = window.OmniHtml.sanitize(`<h2>Preferensi belajar</h2><p>Semua kolom opsional dan disimpan di perangkat ini.</p><label>Nama panggilan<input name="learnerName" maxlength="50" value="${html(profile.name || '')}"></label><label>Jenjang pendidikan<input name="education" maxlength="100" value="${html(profile.education || '')}"></label><label>Mata pelajaran<input name="subject" maxlength="100" value="${html(profile.subject || '')}"></label><label>Target belajar<input name="goal" maxlength="200" value="${html(profile.goal || '')}"></label><label>Mode tutor<select name="teachingMode">${teaching.innerHTML}</select></label><label>Tema<select name="theme" data-theme-select><option value="system">Ikuti sistem</option><option value="light">Terang</option><option value="dark">Gelap</option></select></label><button class="primary">Simpan preferensi</button><p role="status" data-profile-status></p>`);
+    panel.querySelector('.preferences-layout').prepend(form);
+    form.querySelector('[name=theme]').closest('label').after(window.OmniHtml.fragment('<button type="button" data-theme-setting>Ganti tema</button>'));
     form.elements.teachingMode.value = profile.teachingMode || 'standard';
     form.elements.theme.value = window.OmniTheme?.getPreference() || 'system';
     form.onsubmit = async (event) => {
@@ -1419,6 +1531,7 @@
       } catch {
         toast('Preferensi belum tersimpan.');
       }
+      window.OmniDashboard.updateProfile(profile.name);
       teaching.value = profile.teachingMode;
       teaching.dispatchEvent(new Event('change', { bubbles: true }));
       window.OmniTheme?.setPreference(data.get('theme'));
@@ -1432,8 +1545,23 @@
   function podcastView() {
     disposePodcast();
     const source = sources.find(s => s.id === materialId);
+    const context = studyContext(source,'podcast');
+    const draft = studyDraft(source,context);
     panel.innerHTML =
-      '<h1>Dengarkan catatanmu</h1><p>Buat audio yang bisa diputar dan diunduh. Maksimal 6.000 karakter per proses.</p><textarea id="spokenText" aria-label="Teks yang dibacakan" placeholder="Tempel catatan atau ambil hasil AI terakhir…"></textarea><div class="panel-actions"><button data-spoken-last>Ambil hasil AI</button><button data-generate-audio>Buat audio</button><button data-speak>▶ Baca di perangkat</button><button data-pause>Jeda / lanjut</button><button data-stop>Berhenti</button></div><audio controls data-generated-audio hidden></audio><a data-audio-download hidden>Unduh audio WAV</a><p id="speechStatus" role="status"></p>';
+      `<header class="master-heading"><div><h1>Dengarkan catatanmu</h1><p class="podcast-topic"></p></div></header>
+      <div class="podcast-layout">
+        <section><div class="script-heading"><h2>Naskah podcast</h2><button data-spoken-last>Ambil hasil AI</button></div>
+          <textarea id="spokenText" aria-label="Teks yang dibacakan" placeholder="Tempel catatan atau ambil hasil AI terakhir…"></textarea>
+          <p class="script-length"></p>
+        </section>
+        <aside><h2>Audio dari naskah</h2><p>Buat rekaman suara yang bisa kamu unduh.</p>
+          <button class="primary" data-generate-audio>Buat audio</button>
+          <audio controls data-generated-audio hidden></audio><a data-audio-download hidden>Unduh audio WAV</a>
+          <h3>Pratinjau suara</h3><div class="panel-actions"><button data-speak>▶ Baca di perangkat</button><button data-pause>Jeda / lanjut</button><button data-stop>Berhenti</button></div>
+          <p id="speechStatus" role="status"></p>
+        </aside>
+      </div>`;
+    panel.querySelector('.podcast-topic').textContent = source ? [lessonTitle(source),context.title].filter(Boolean).join(' · ') : 'Naskah bebas';
     const audio = panel.querySelector('[data-generated-audio]');
     const download = panel.querySelector('[data-audio-download]');
     let audioUrl;
@@ -1462,13 +1590,17 @@
             {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ text }),
+              body: JSON.stringify({text,materialId,sourceVersion:source?.version,...context.fields}),
             },
             { timeoutMs: 50000, stageContext: 'speech', externalSignal: speechAbort.signal }
           );
-          const bytes = Uint8Array.from(atob(response.audioBase64), (char) =>
+          if (!button.isConnected || speechAbort.signal.aborted || text !== spoken.value.trim() ||
+              window.OmniProduct.getCurrentSource() !== source || studyContext(source,'podcast').suffix !== context.suffix) return;
+          const bytes = Uint8Array.from(atob(response.audioBase64 || ''), (char) =>
             char.charCodeAt(0)
           );
+          if (bytes.length <= 44 || String.fromCharCode(...bytes.slice(0,4)) !== 'RIFF' ||
+              String.fromCharCode(...bytes.slice(8,12)) !== 'WAVE') throw new Error('Audio tidak valid. Coba lagi.');
           if (audioUrl) URL.revokeObjectURL(audioUrl);
           audioUrl = URL.createObjectURL(
             new Blob([bytes], { type: response.mimeType || 'audio/wav' })
@@ -1488,8 +1620,22 @@
       });
     const spoken = panel.querySelector('#spokenText');
     spoken.maxLength = 6000;
-    spoken.value = source?.podcastText ?? (source?.notes || lastOutput || source?.text || profile.freePodcastText || '').slice(0,6000);
-    spoken.oninput = () => { if (source) source.podcastText = spoken.value; else profile.freePodcastText = spoken.value; persist(); };
+    spoken.value = source ? draft.podcastText ?? (draft.notes || scopedOutput() || context.material || source.text).slice(0,6000)
+      : profile.freePodcastText || '';
+    const length = panel.querySelector('.script-length');
+    const showLength = () => {
+      length.textContent = spoken.value.length.toLocaleString('id-ID') + ' / 6.000 karakter';
+    };
+    showLength();
+    spoken.oninput = () => {
+      showLength();
+      audio.pause();
+      audio.hidden = download.hidden = true;
+      panel.querySelector('#speechStatus').textContent = '';
+      if (draft) draft.podcastText = spoken.value;
+      else profile.freePodcastText = spoken.value;
+      persist();
+    };
     if (!('speechSynthesis' in window)) {
       panel.querySelector('#speechStatus').textContent =
         'Text-to-speech tidak tersedia di browser ini.';
@@ -1500,6 +1646,7 @@
   }
   let current = 'learn';
   function navigate(view, push = true) {
+    interruptTool();
     if (recorder?.state === 'recording') {
       toast('Selesaikan rekaman mikrofon sebelum pindah menu.');
       return;
@@ -1522,7 +1669,8 @@
     if (!tools.has(view)) delete document.body.dataset.studyTool;
     document.body.classList.toggle('ai-home-view', view === 'home');
     top.querySelector('.workspace-view-label').textContent = views[view]?.[1] || 'Ruang belajar';
-    homeModeSwitch.textContent = view === 'home' ? 'Dashboard' : 'Beranda';
+    const destination = view === 'home' ? 'dashboard' : 'home';
+    homeModeSwitch.replaceChildren(window.OmniHtml.fragment(shellIcon(destination)), views[destination][1]);
     homeModeSwitch.setAttribute('aria-label', view === 'home' ? 'Buka Dashboard' : 'Buka Beranda AI');
     if (push)
       history.pushState({}, '', `/dashboard?view=${encodeURIComponent(view)}`);
@@ -1617,9 +1765,19 @@
   let recorder, recordingStream;
   async function recordAudio(button) {
     const status = panel.querySelector('#recordStatus');
+    const label = button.querySelector('span') || button;
+    const onHome = button.closest('.home-composer');
+    function enableRecorder() {
+      button.disabled = false;
+      if (onHome && document.activeElement === document.body) button.focus({ preventScroll: true });
+    }
+    function showRecording(active) {
+      button.setAttribute('aria-pressed', String(active));
+      label.textContent = active ? 'Selesai merekam' : onHome ? 'Rekam' : 'Rekam audio';
+    }
     if (recorder?.state === 'recording') {
+      button.disabled = true;
       recorder.stop();
-      button.textContent = '● Rekam audio';
       return;
     }
     if (!window.MediaRecorder || !navigator.mediaDevices?.getUserMedia) {
@@ -1628,26 +1786,37 @@
           'Rekaman tidak didukung. Upload file audio sebagai alternatif.';
       return;
     }
+    button.disabled = true;
+    if (status) status.textContent = 'Menunggu izin mikrofon…';
     try {
-      recordingStream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-      });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const release = () => stream.getTracks().forEach(track => track.stop());
+      if (!button.isConnected) {
+        release();
+        return;
+      }
+      recordingStream = stream;
       const chunks = [];
       let size = 0;
-      recorder = new MediaRecorder(recordingStream);
+      recorder = new MediaRecorder(stream);
+      let failed = false;
       const limit = window.OmniCapabilities?.maxFileBytes || 15 * 1024 * 1024;
       recorder.ondataavailable = (e) => {
         if (e.data.size) {
           size += e.data.size;
           if (size > limit) {
-            recorder.stop();
+            if (recorder.state === 'recording') recorder.stop();
             return;
           }
           chunks.push(e.data);
         }
       };
       recorder.onstop = async () => {
-        recordingStream.getTracks().forEach((track) => track.stop());
+        release();
+        showRecording(false);
+        enableRecorder();
+        if (failed) return;
+        if (status) status.textContent = '';
         if (size > limit) {
           toast('Rekaman melebihi ' + formatFileSize(limit) + '. Coba rekam lebih singkat.');
           return;
@@ -1655,23 +1824,44 @@
         const type = recorder.mimeType;
         const name = type.includes('mp4') ? 'rekaman.m4a' : 'rekaman.webm';
         const file = new File(chunks, name, { type });
+        if (onHome) {
+          const retry = document.createElement('button');
+          retry.type = 'button';
+          retry.textContent = 'Unggah ulang rekaman';
+          retry.onclick = async () => {
+            retry.disabled = true;
+            try {
+              const accepted = await window.OmniUploads.enqueue([file]);
+              if (accepted.length) return retry.remove();
+            } catch {
+              toast('Antrean unggahan belum tersedia.');
+            } finally {
+              retry.disabled = false;
+            }
+            status.after(retry);
+          };
+          await retry.onclick();
+          return;
+        }
         workspace.hidden = false;
         panel.hidden = true;
         await uploadFile(file);
       };
       recorder.onerror = () => {
-        recordingStream.getTracks().forEach((track) => track.stop());
+        failed = true;
+        release();
         if (status)
           status.textContent = 'Rekaman gagal; coba upload file audio.';
       };
       recorder.start(1000);
-      button.textContent = '■ Selesai merekam';
+      showRecording(true);
       if (status)
         status.textContent = 'Mikrofon aktif. Klik selesai saat rekaman cukup.';
     } catch {
-      if (status)
-        status.textContent =
-          'Izin mikrofon tidak diberikan atau perangkat tidak tersedia.';
+      recordingStream?.getTracks().forEach(track => track.stop());
+      if (status) status.textContent = 'Izin mikrofon tidak diberikan atau perangkat tidak tersedia.';
+    } finally {
+      enableRecorder();
     }
   }
   const mapObserver = new MutationObserver(() => {
@@ -1740,6 +1930,7 @@
         return;
       }
       if (button.hasAttribute('data-edit-map')) {
+        const originalKey = getTabCacheKey('map');
         const nodes = [
           {
             node: conceptMapState,
@@ -1773,6 +1964,10 @@
         dialog.showModal();
         form.onsubmit = (event) => {
           event.preventDefault();
+          if (getTabCacheKey('map') !== originalKey || !map.isConnected) {
+            dialog.close();
+            return toast('Materi atau bab sudah berubah.');
+          }
           const entry = nodes[Number(form.elements.node.value)];
           const before = entry.node[entry.titleKey];
           const title = form.elements.nodeTitle.value.trim();
@@ -1889,6 +2084,7 @@
     }
     if (button.matches('.tab[data-tab]')) {
       current = button.dataset.tab;
+      top.querySelector('.workspace-view-label').textContent = views[current]?.[1] || 'Ruang belajar';
       history.replaceState(
         {},
         '',
@@ -2056,21 +2252,22 @@
         } finally { setBusy(false); }
       } else if (selectSource(id)) navigate(button.dataset.action);
     }
-    if (
-      button.id === 'productTheme' ||
-      button.hasAttribute('data-theme-setting')
-    )
-      $('themeToggle').click();
+    if (button.id === 'productTheme') {
+      const theme = window.OmniTheme;
+      theme.setPreference(theme.getResolved() === 'dark' ? 'light' : 'dark');
+    }
+    if (button.hasAttribute('data-theme-setting')) $('themeToggle').click();
     if (button.id === 'productMenu') {
       if(mobile.matches)setDrawer(!document.body.classList.contains('dashboard-drawer'));
       else {
-        const compact = document.body.classList.toggle('dashboard-collapsed');
+        compact = !compact;
         try { localStorage.setItem(sidebarPreference, String(compact)); } catch {}
         syncDrawer();
       }
     }
     if (button.hasAttribute('data-fill-note')) {
-      panel.querySelector('#noteEditor').value = lastOutput;
+      if (!scopedOutput()) return toast('Belum ada hasil AI untuk materi ini.');
+      panel.querySelector('#noteEditor').value = scopedOutput();
       panel.querySelector('#noteEditor').dispatchEvent(new Event('input'));
     }
     if (button.hasAttribute('data-export-note')) {
@@ -2112,8 +2309,6 @@
       profile = {};
       stickyNotes = [];
       freeChat = [];
-      freeDeck = [];
-      freeReviews = {};
       pendingTasks = [];
       materialId = materialName = materialText = '';
       materialMeta = null;
@@ -2137,7 +2332,9 @@
       navigate('learn');
     }
     if (button.hasAttribute('data-spoken-last')) {
-      const spoken = panel.querySelector('#spokenText'); spoken.value = (lastOutput || '').slice(0,6000); spoken.dispatchEvent(new Event('input'));
+      const value = scopedOutput();
+      if (!value) return toast('Belum ada hasil AI untuk materi ini.');
+      const spoken = panel.querySelector('#spokenText'); spoken.value = value.slice(0,6000); spoken.dispatchEvent(new Event('input'));
     }
     if (button.hasAttribute('data-speak')) {
       speechSynthesis.cancel();
@@ -2182,7 +2379,10 @@
   if (window.OmniAccounts) accountReady();
   else window.addEventListener('load', accountReady, { once: true });
   const restoredSource = sources.find((source) => source.id === materialId);
-  if (restoredSource) selectSource(restoredSource.id, true);
+  if (restoredSource) {
+    selectSource(restoredSource.id, true);
+    if (restoredChatScope === 'general') window.OmniProduct.setChatScope('general');
+  }
   else if (!materialText && freeChat.length) {
     chatHistory = freeChat;
     renderChatHistory(freeChat);

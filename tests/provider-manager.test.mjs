@@ -7,7 +7,7 @@ import { providerFailureError } from '../lib/provider-errors.js';
 test('SDK payloads distinguish failures, honor RetryInfo/Retry-After, and sanitize details', () => {
   for (const [error, kind] of [
     [{status:400,message:'API_KEY_INVALID secret-fixture'}, 'authentication'],
-    [{status:500,code:'MISSING_SECRET'}, 'authentication'],
+    [{status:500,code:'MISSING_SECRET'}, 'configuration'],
     [{status:404}, 'model-unavailable'], [{status:429,message:'quota PerDay'}, 'daily-quota'],
     [{status:429}, 'rate-limit'], [{message:'fetch failed'}, 'network'],
     [{status:503}, 'unavailable'], [{status:504}, 'timeout'],

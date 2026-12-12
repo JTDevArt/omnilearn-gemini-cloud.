@@ -2,6 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { resolveOutputLanguage } from '../lib/output-language.js';
+import { pdfFixture } from './fixtures/pdf-fixtures.mjs';
 let child;
 let base;
 before(async () => {
@@ -33,6 +34,58 @@ before(async () => {
   });
 });
 after(() => child?.kill());
+async function uploadWithoutProvider(name, bytes) {
+  const body = new FormData();
+  body.append('file', new Blob([bytes]), name);
+  const response = await fetch(base + '/api/upload?sync=1', {
+    method:'POST', headers:{'X-Session-Id':'keyless-documents'}, body,
+  });
+  return {status:response.status, data:await response.json()};
+}
+test('keyless mixed PDF preserves native page and flags missing OCR without claiming a model', async () => {
+  const {status,data} = await uploadWithoutProvider('mixed.pdf', await pdfFixture(['text','scan']));
+  assert.equal(status,200);
+  assert.match(data.text,/\[Halaman 1\][\s\S]+Native text[\s\S]+\[Halaman 2\]\s+\[unreadable\]/);
+  assert.equal(data.actualModel,null);
+  assert.equal(data.ocrUsed,false);
+  assert.equal(data.partialRead,true);
+  assert.match(data.partialReadNotice,/OCR.*2/);
+  assert.equal(data.pageQuality[1].status,'review-needed');
+});
+test('scan-only PDF without provider returns a failure and no text', async () => {
+  const {status,data} = await uploadWithoutProvider('scan.pdf', await pdfFixture(['scan']));
+  assert.equal(status,500);
+  assert.equal(data.stage,'pdf-ocr');
+  assert.equal(data.code,'MISSING_SECRET');
+  assert.equal(data.failureKind,'configuration');
+  assert.equal(data.text,undefined);
+});
+test('retain repeated lines and warn at the existing extraction limit',async()=>{
+  const bytes = 'Carbon cycle\nCarbon cycle\n' + 'z'.repeat(50000);
+  const {status,data} = await uploadWithoutProvider('opaque.txt',bytes);
+  assert.equal(status,200);
+  assert.equal(data.text,bytes.slice(0,50000));
+  assert.equal(data.characters,bytes.length);
+  assert.equal(data.truncated,true);
+  assert.equal(data.partialRead,true);
+  assert.match(data.partialReadNotice,/50000/);
+});
+test('reject empty, corrupt, spoofed and oversized files before generation', async () => {
+  const invalid = await post('/api/upload?sync=1',{fileBase64:'invalid!',filename:'notes.txt'});
+  assert.equal((await invalid.json()).code,'INVALID_BASE64');
+  const form = new FormData();
+  for (const name of ['one.txt','two.txt']) form.append('file',new Blob(['sample']),name);
+  assert.equal((await fetch(base+'/api/upload',{method:'POST',body:form})).status,400);
+  for(const [name,bytes,status,code] of [
+    ['binary.txt',Buffer.from([0,255]),415,'INVALID_TEXT'],
+    ['empty.txt','',400,'EMPTY_FILE'], ['broken.pdf','bad',422,'CORRUPTED_PDF'],
+    ['fake.png','bad',415,'INVALID_IMAGE'], ['huge.txt',Buffer.alloc(15*1024*1024+1),413,'FILE_TOO_LARGE'],
+  ]) {
+    const result = await uploadWithoutProvider(name,bytes);
+    assert.deepEqual([result.status,result.data.code],[status,code],name);
+    assert.equal(result.data.text,undefined);
+  }
+});
 const post = (route, body, headers = {}) =>
   fetch(base + route, {
     method: 'POST',
@@ -141,7 +194,9 @@ test('health reports missing credentials honestly', async () => {
 test('invalid requests and missing provider credentials are rejected', async () => {
   assert.equal((await post('/api/study', { task: '__proto__' })).status, 400);
   assert.equal((await post('/api/chat', { message: '' })).status, 400);
-  assert.equal((await post('/api/chat', { message: 'hello' })).status, 500);
+  const answer = await post('/api/chat', { message: 'hello' });
+  assert.equal(answer.status,500);
+  assert.equal((await answer.json()).code,'MISSING_SECRET');
 });
 test('TXT upload extracts content; unsupported files fail', async () => {
   const form = new FormData();

@@ -94,7 +94,9 @@ try {
  await page.getByRole('button',{name:'Jeda',exact:true}).waitFor();
  await page.evaluate(()=>OmniProduct.persistAsync()); await page.reload(); await page.getByRole('button',{name:'Jeda',exact:true}).click();
  await page.getByRole('button',{name:'Lanjutkan',exact:true}).waitFor();
- await page.locator('[data-timer=break]').click(); assert.match(await page.locator('[data-clock]').textContent(),/05:00/);
+ await page.locator('[data-timer=break]').click();
+ await page.getByRole('timer',{name:'Sisa waktu istirahat'}).filter({hasText:'05:00'}).waitFor();
+ assert.match(await page.locator('[data-clock]').textContent(),/05:00/);
  await page.evaluate(()=>OmniProduct.persistAsync()); await page.reload(); await page.getByRole('timer',{name:'Sisa waktu istirahat'}).waitFor(); assert.equal(await page.getByRole('timer',{name:'Sisa waktu istirahat'}).textContent(),'05:00');
  await page.locator('[data-timer=focus]').click(); await page.getByRole('button',{name:'Mulai',exact:true}).click();
  await page.getByRole('button',{name:'Jeda',exact:true}).waitFor();

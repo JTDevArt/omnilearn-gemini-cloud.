@@ -13,7 +13,10 @@
     if (code === 'CROSS_SITE_REQUEST') {
       kind = 'origin'; title = 'Permintaan lintas situs ditolak';
       message = 'Buka OmniLearn langsung di tab browser dan kirim ulang dari sana.';
-    } else if (code === 'GEMINI_AUTH_ERROR' || code === 'MISSING_SECRET' || data.failureKind === 'authentication') {
+    } else if (code === 'MISSING_SECRET') {
+      kind = 'configuration'; title = 'Gemini belum dikonfigurasi';
+      message = 'Administrator perlu mengatur layanan AI di server. Materi tetap tersimpan.';
+    } else if (code === 'GEMINI_AUTH_ERROR' || data.failureKind === 'authentication') {
       kind = 'provider-auth'; title = 'Izin layanan AI bermasalah';
       message = 'Admin perlu memeriksa kunci dan izin model Gemini. Pertanyaan dan materi tetap tersimpan.';
     } else if (code === 'GEMINI_TIMEOUT' || data.failureKind === 'timeout') {

@@ -9,7 +9,7 @@ async function run() {
     server.once('exit',()=>{clearTimeout(timer);reject(Error('Server exited'));});
     server.stdout.on('data',chunk=>{const port=String(chunk).match(/listening on port (\d+)/)?.[1];if(port){clearTimeout(timer);resolve('http://127.0.0.1:'+port);}});
   });
-  browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+  browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage']});
   const page=await browser.newPage();
   await page.goto(base+'/dashboard?view=home');
   await page.locator('.home-composer').waitFor();

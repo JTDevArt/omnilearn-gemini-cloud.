@@ -62,12 +62,12 @@
       revision = saved?.revision || 0;
       return saved?.value || null;
     }); },
-    save(value) {
+    save(value, original) {
       const copy = structuredClone(value);
       return enqueue(async () => {
         const db = await open();
         return new Promise((resolve, reject) => {
-          const tx = db.transaction('state', 'readwrite');
+          const tx = db.transaction(original ? ['state','files'] : 'state', 'readwrite');
           const store = tx.objectStore('state');
           let conflict = false;
           const request = store.get('library');
@@ -77,6 +77,7 @@
               tx.abort();
               return;
             }
+            if (original) tx.objectStore('files').put(original.file, original.key);
             store.put({ revision: revision + 1, value: copy }, 'library');
           };
           tx.oncomplete = () => {
@@ -132,6 +133,30 @@
               )
             );
           tx.onerror = () => {};
+        });
+      });
+    },
+    // Tab-local, never part of a library export or cloud snapshot. Array keys
+    // are disjoint from the string keys used by confirmed originals.
+    homeAttachments(tab, draft) {
+      return enqueue(async () => {
+        const db = await open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction('files', 'readwrite');
+          const store = tx.objectStore('files');
+          const now = Date.now();
+          const range = IDBKeyRange.bound(['home'], ['home', []]);
+          const keys = store.getAllKeys(range);
+          let restored;
+          keys.onsuccess = () => {
+            for (const key of keys.result) {
+              if (key[2] < now - 86400000 || (key[1] === tab && draft)) store.delete(key);
+              else if (key[1] === tab) restored = store.get(key);
+            }
+            if (draft && (draft.files.length || draft.needsChoice)) store.put(draft, ['home', tab, now]);
+          };
+          tx.oncomplete = () => resolve(restored?.result);
+          tx.onabort = () => reject(tx.error);
         });
       });
     },
