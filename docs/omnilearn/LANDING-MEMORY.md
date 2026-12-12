@@ -25,3 +25,10 @@ Knowledge Atlas (A), Cinematic Folio (B), Kinetic Index (C); test real licensed 
 6. Update state at each stop gate with product SHA, PRD blob, evidence, skills actually used, blockers and next authorized action. Preserve rejected decisions to avoid repeating them.
 
 Correction lesson: earlier redesign passed automated tests but user rejected its visual quality and found live failures. Use actual browser screenshots, recordings and independent critique; never infer premium visual quality from CI.
+
+## LP-01 · 2026-12-12
+
+- No owner selection yet. Preserve all three isolated studies at prototypes/lp01. Compare the same original film so that editorial treatment is the variable. Keep standalone review exports outside production.
+- Atlas best connects source and lesson in self-review. Folio needs stronger product visibility, Index explains the workflow fastest. No new film cut approved.
+- Browser lesson from B at 390px — a transparent copy layer intercepted a visible hotspot. Retest actual activation and the open overlay at phone widths after changing layer order.
+- See LANDING-REFERENCE-EVIDENCE.md and LANDING-MOTION-EVIDENCE.md. External visual verification blocked. Refresh only with accessible reference material or changed access.

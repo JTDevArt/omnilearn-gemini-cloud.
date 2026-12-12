@@ -7,29 +7,13 @@ Verified starting product commit: 0e3acace7cab36dd70d4c4cd459c5dd237713469
 Canonical specification: PRD-LANDING-V4.md
 Stable decisions: LANDING-MEMORY.md
 
-## Status
-- Documentation prepared from prior V3, owner corrections, inspected baseline and public reference research.
-- Public references reviewed as text/structure and selected historical stills; live interactive reference captures not yet verified.
-- Prompt Motion source entries read and credited; adapted briefs included in PRD §7.
-- No direction chosen, no prototype or film render, no product implementation or live acceptance.
-- PRD blob ID: record from current HEAD at first execution; do not invent a value.
-- Motion/visual evidence: NOT TESTED.
-- Independent reviewer: pending.
-- Editable original film source: inspect availability in LP-01.
-- Owner-supplied Pelajarin recordings: locate authorized accessible copies; mark blocked if unavailable.
-- External agentmemory service: not verified. Git capsule is available.
+## LP-01 · owner selection pending
 
-## Next
-Owner sends LP-01 start instruction. Build three distinct working isolated hero + centered-film explorations with full-page storyboards, reference evidence and actual motion. No production edits. Stop for owner visual selection. Do not reopen unrelated Account 01–04 work.
-
-## Handoff template (replace with concise actual progress)
-Phase / authorization:
-Product SHA:
-PRD blob:
-Chosen/rejected decisions:
-Changed files:
-Evidence paths:
-Actual tests / results:
-Skills used:
-Blocked / not tested:
-Next authorized action:
+- Verified documentation 25f7d63d020e547a3e5e06a422cf89dfaaed3e8c. PRD blob 79d4643ea5d3540dc46721b9a90160f787d049b4.
+- Prototype e648ea4c4eca2ddfd2b8e2caa6e8e1130a103668. Product unchanged. No merge or deployment.
+- Serve repository root locally with `python -m http.server 4010 --bind 127.0.0.1`. Open /prototypes/lp01/#A, #B or #C in separate tabs. Header through film interactive, remainder condensed storyboards.
+- See LANDING-REFERENCE-EVIDENCE.md and LANDING-MOTION-EVIDENCE.md. Review bundle /workspace/OmniLearn-LP01.zip includes standalone HTML, baseline, comparisons, recordings and logs. Workspace artifacts are outside Git.
+- Playwright Chromium with real assets. 320/390/768/1024/1440/1920 × two themes × three directions. 36 geometry checks clean. Custom glyphs verified. Fixed B mobile hit target. Recorded desktop/mobile interactions, verified playback, loop, pause, reduced motion and simulated failures.
+- Design guidance from UI UX Pro Max and supplied vocabulary, Design Taste Frontend, Frontend Design. Antislop during implementation, Impeccable critique, Caveman report. Search helper unavailable. Git memory fallback, no project memory service verified.
+- SELF-REVIEW / INDEPENDENT PENDING. No owner reference files located. Live external reference inspection blocked by HTTP 403. Prior briefs only. No physical device, cross-browser, field, deployed or independent acceptance.
+- Stop here. Owner may select A Knowledge Atlas, B Cinematic Folio, C Kinetic Index or reject all. LP-02 requires explicit authorization.
