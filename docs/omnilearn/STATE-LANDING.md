@@ -26,3 +26,13 @@ Stable decisions: LANDING-MEMORY.md
 - Secondary proposals only — ease tracking in “catatan” while keeping two lines. Keep jade on actions and learning highlights. Reduce C's oversized closing ring and reconnect to the annotation. Pair Akun and Privasi & data in the 390px footer.
 - No HTTP preview portal. Use /workspace/LP02/Atlas.html and /workspace/OmniLearn-LP02-Final-Review.zip, including Final-review/Review.md, full captures, frame strips and playback. Firefox and WebKit absent, both official download hosts blocked by HTTP 403. Cross-engine behavior unverified.
 - No page, film or production edits. Await owner decision on these proposals. LP-03, merge and deployment remain unauthorized.
+
+## LP-02 targeted refinement · 12 December 2026
+
+- Owner accepted Cinematic Knowledge Atlas and authorized one refinement pass. Prototype 33c945c26710cd82c93c7892b96f72c35ec848cc supersedes f5a8459. PRD unchanged. Only prototypes/lp02 and landing checkpoints changed. No production integration.
+- Reframed lesson and Tutor from phone captures at 9–17 s. The intact question changes to the full answer at 18.85 s. The only jade progress indicator now uses playback time and duration. Fewer film rings, simpler closing annotation, −0.06em headline tracking and side-by-side mobile settings links. Four responsive product crops retain the full-size viewer.
+- Chromium against the exported page at 320, 360, 390, 768, 820, 821, 1024 and 1440px. Two headline lines, no horizontal overflow, footer alignment and minimum link height, all four crop switches passed. Verified 390/1440 enlargement, captions and seeking. Reviewed before/after captures at 10, 14, 18.8, 18.9 and 20 s.
+- Two 390px muted loops, 193 time updates, maximum sampled progress difference 0.0038 s, 1 dropped frame of 1,536 during recording. FFmpeg full decode passed on both H.264 files at 25 s, 750 frames, 30 fps. Web 1,518,946 bytes, 1080p 4,683,498 bytes. Firefox, WebKit and physical devices remain unverified.
+- Evidence outside Git in /workspace/LP02-polish/after/Atlas.html and /workspace/OmniLearn-LP02-polish.zip. Includes before/after comparisons, recording, verification scripts and logs. Integration notes in prototypes/lp02/README.md.
+- Reused Impeccable and UI UX ProMax guidance, Ponytail for implementation, Verify and Stop for affected checks and AgentMemory through the Git capsule.
+- Stop. LP-03 prepared, awaiting explicit authorization. No main merge or deployment.

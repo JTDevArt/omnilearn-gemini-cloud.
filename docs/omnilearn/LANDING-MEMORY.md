@@ -39,3 +39,9 @@ Correction lesson: earlier redesign passed automated tests but user rejected its
 - Keep the original film intact. Compare the silent question-led 25-second candidate in prototypes/lp02 with the original. One film element, inline controls, mobile scene text, real UI details and labeled examples. Tutor and recall are separate sample states.
 - Test moving elements during resize. A stable-width check missed the card's brief 768px perspective overflow. Switching on reduced motion must cancel active browser animations as well as disable future effects.
 - Isolated preview only. No approval of this page or film yet. Do not start LP-03 without owner authorization.
+
+## Owner approval and LP-02 refinement · 2026-12-12
+
+- Owner accepted the overall Cinematic Knowledge Atlas direction. Preserve layout, editorial hierarchy, typography family, jade palette and section order. The approved seven-point refinement pass is verified in 33c945c. This supersedes the previous pending-direction status.
+- Use the 360px app captures for the phone viewer and the two dense film shots. Keep desktop detail and enlargement views. Change the whole flashcard at the caption boundary to avoid joining words. A single playback-driven line prevents conflicting progress signals.
+- Keep the restrained closing annotation, looser headline tracking and paired phone settings links. The refined preview and LP-03 asset notes live in prototypes/lp02. The original public film remains separate. Await explicit LP-03 authorization.
