@@ -1,15 +1,25 @@
 # Account 01 | Product Design & Motion
 
 - Branch: `feat/omnilearn-product-design`
-- Last verified product commit: `1114a4f52bd913601ca2e3f0a52cfdd0d7e792fc`
-- Previous checkpoint: `24fa998bcbaadb633374987b11a4cf65268aa0e5` (matched origin before bootstrap).
+- Last verified product commit: `01dae4b1558e64134d3a3d3404762b3614816361`
+- Previous checkpoint: `6223e97a6675189899ec625b8f19d49e0707b90b` (01.3 product `1114a4f`, matched origin at resume).
 - Context contract, master PRD and four initial checkpoints: `6f791fe`. Use `docs/omnilearn/PRD.md`.
-- Status: 01.3 implemented and locally verified on 2026-12-12 UTC. No merge or deployment. Owner visual acceptance remains open.
+- Status: 01.4 implemented and locally verified on 2026-12-12 UTC. No merge or deployment. Owner visual acceptance remains open.
 
 ## Completed
 - 01.1: design tokens, responsive shell/sidebar/header, themes and accessibility. Reported 210/210 tests, build, 98 layout checks, 13 destinations. Commit 3bde959.
 - 01.2: centered Home composer, stacked attachments, recording controls, learning shortcuts, persisted dashboard metrics, activity chart, timer, motion and responsive UI. Reported build, 210/210 tests, 98 visual checks, 9 focused Playwright tests. Commit 24fa998.
 - 01.3: topic library with chapter progress, pin filtering and note creation, safe subject management, responsive chapter and tool navigation, practice shortcut and mobile Markdown preview. Reorganized exams, activity, private progress, updates, profile, settings, tutor, flashcards, mindmaps and podcast. Shared ranking remains unavailable. No new service or dependency.
+- 01.4: public landing only. Floating navigation, Indonesian headline and CTA, illustrated landscape, sample biology flashcard and themed 16:9 Dashboard posters. Authenticated Home unchanged.
+
+## 01.4 decisions and observed verification
+- Routing policy `ed67eaf` in `AGENTS.md` and `docs/omnilearn/PRD.md`. Used Git context. No new index required.
+- Skills by phase — policy and memory used `ponytail`, `agentmemory`. Composition used `design-taste-frontend`, `frontend-design` and `antislop` during implementation (session choice). Copy and mobile used `antislop`, `antislop-copywriting`, `antislop-layoutmobile`. Verification used `playwright-cli`. Report used `caveman`.
+- Changed `public/landing.{html,css,js}`, `public/assets/learning-valley.svg` and `public/assets/landing-dashboard-{light,dark}.webp`. Current app captures use synthetic local data. Keep the previous release MP4 separately labeled. No autoplay, live AI demo or new film.
+- `npm run build`, `npm test` (210/210) and `git diff --check` passed. `playwright test landing.spec.cjs --workers=1` passed 10/10 in local Chromium. Checked 360/390/768/1024/1440 px in both themes, overflow, 16:9 image, navigation, keyboard, reduced motion, flashcard, enlarged poster and Home composer.
+- `node -r /tmp/qa14/chrome.cjs scripts/verify-remaining-pages.cjs` passed with system Chromium, including all 12 landing width/theme combinations. Account 03 should support a Chromium executable override.
+- Account 03 follow-up — `scripts/verify-design-browser.mjs` fails on unchanged light surface `#fff`. Its hex parser expects six digits. Temporary copy expanding shorthand before luminance calculation passed all original checks. Repository tests and tokens unchanged.
+- ZIP-tested `/workspace/omnilearn-step-01.4-evidence.zip` contains 21 screenshots, focused checks, results and local test adapters. Download for retention.
 
 ## 01.3 observed verification
 - Changed under `public/`: `index.html`, `learning-pages.css`, `dashboard-shell.js`, `product.js`, `jarvis.js`, `study-shell.js`, `workbench.js`, `map-workspace.js`, `exam-workspace.js`.
@@ -32,4 +42,4 @@
 - Live Gemini unverified (no authorized server-side key in test environment). Account 02 owns provider acceptance. Submission, error handling, draft recovery and synthetic microphone tests reported passing; no live-provider claim.
 
 ## Next
-01.4 only after authorization. Follow the PRD landing-page scope, preserve the authenticated Home composer and use the poster fallback until video is available. Leave film production to 01.5.
+01.5 only after authorization. Follow the PRD product film scope. Reuse the landing poster fallback at `#productDemo` and preserve the Home route.
