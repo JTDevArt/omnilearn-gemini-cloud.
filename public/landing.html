@@ -56,10 +56,32 @@
             <img src="/assets/landing-dashboard-light.webp" width="2160" height="1215" fetchpriority="high" alt="Contoh Dashboard OmniLearn dengan progres bab, catatan, dan grafik aktivitas belajar mingguan">
           </picture>
         </a>
+        <a class="film-play" href="/assets/omnilearn-film.mp4" aria-label="Putar video OmniLearn, 25 detik">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4a1.5 1.5 0 0 1 2.25-1.3l13 8a1.5 1.5 0 0 1 0 2.6l-13 8A1.5 1.5 0 0 1 6 20z"/></svg>
+          Tonton video <span>0:25</span>
+        </a>
         <a class="enlarge" href="/assets/landing-dashboard-light.webp" aria-label="Perbesar contoh Dashboard" title="Perbesar contoh Dashboard">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6"/></svg>
         </a>
       </figure>
+      <details class="film-transcript landing-width">
+        <summary>Transkrip video</summary>
+        <p>Musik instrumental mengiringi tulisan “Dari catatan kelas ke latihan soal”. Dalam contoh ini, Nadia memilih Fotosintesis.pdf di Beranda.</p>
+        <p>Di bab Reaksi terang, Nadia membaca bahwa klorofil menyerap cahaya. Flashcard menanyakan “Apa peran klorofil?” Nadia membalik kartu dan membaca jawabannya, “Menyerap energi cahaya.”</p>
+        <p>Grafik di Dashboard memperlihatkan 36 aktivitas belajar selama tujuh hari. Video ditutup dengan ajakan “Mulai belajar dengan materimu”. Musik berakhir.</p>
+      </details>
+      <dialog id="filmDialog" aria-labelledby="filmTitle">
+        <form method="dialog">
+          <h2 id="filmTitle">OmniLearn dalam 25 detik</h2>
+          <button type="submit" aria-label="Tutup video">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg>
+          </button>
+        </form>
+        <video controls playsinline preload="none" width="1920" height="1080" aria-labelledby="filmTitle" tabindex="0">
+          <track kind="captions" label="Bahasa Indonesia" srclang="id" src="/assets/omnilearn-film.vtt">
+        </video>
+        <p role="status" hidden>Video belum bisa diputar. <a href="/assets/omnilearn-film.mp4" download>Unduh video MP4</a> atau baca transkrip di bawah pratinjau.</p>
+      </dialog>
     </section>
 
     <section class="landing-section landing-width landing-split" id="cara-kerja" aria-labelledby="workflow-title" tabindex="-1">

@@ -150,6 +150,57 @@
   border: 1px solid var(--border);
   box-shadow: var(--shadow-lg);
 }
+.landing .film-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  display: flex;
+  gap: .6rem;
+  align-items: center;
+  padding: .9rem 1.25rem;
+  min-height: 48px;
+  white-space: nowrap;
+  background: #172e4e;
+  color: #fff;
+  font-size: clamp(.875rem, 1.5vw, 1rem);
+  font-weight: 700;
+  border: 2px solid #fff;
+  border-radius: 2rem;
+  box-shadow: 0 8px 25px #0b294945;
+  transition: transform var(--motion-normal) var(--ease-ui);
+}
+.film-play span { color: #a0efd7; font-variant-numeric: tabular-nums; }
+.landing .film-play:hover { transform: scale(1.04); }
+.landing .film-play:active { transform: scale(.98); }
+.film-transcript { max-width: 44rem; text-align: left; margin-top: 1.25rem; }
+.film-transcript summary {
+  width: fit-content;
+  margin-inline: auto;
+  padding: .75rem;
+  color: var(--accent-ink);
+  font-size: .9rem;
+  cursor: pointer;
+  font-weight: 700;
+}
+.film-transcript p { margin-top: .75rem; }
+body:has(#filmDialog[open]) { overflow: hidden; }
+#filmDialog {
+  width: min(76rem, 100% - 1rem, (100dvh - 6rem) * 16 / 9);
+  max-height: calc(100dvh - 1rem);
+  padding: 0;
+}
+#filmDialog::backdrop { background: rgb(6 20 35 / .83); }
+#filmDialog form { display: flex; align-items: center; justify-content: space-between; padding: .375rem .5rem .375rem 1rem; }
+#filmDialog h2 { font-size: clamp(.9375rem, 2vw, 1.125rem); letter-spacing: -.02em; }
+#filmDialog button { display: grid; place-items: center; width: 44px; padding: 0; cursor: pointer; }
+#filmDialog video { display: block; width: 100%; height: auto; aspect-ratio: 16/9; background: #172e4e; }
+@media (max-width: 30rem) {
+  #filmDialog video::cue { font-size: .8rem; }
+}
+#filmDialog video:focus-visible { outline: 3px solid #008d77; outline-offset: -3px; }
+#filmDialog p { padding: 1rem; }
+#filmDialog a { text-decoration: underline; color: var(--accent-ink); }
 @media (hover: hover) {
   .landing-preview-composer:hover img { transform: scale(1.02); }
 }

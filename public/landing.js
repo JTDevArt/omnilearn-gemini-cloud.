@@ -38,4 +38,37 @@
   }
   window.addEventListener('omnilearn:themechange', updatePoster);
   updatePoster();
+
+  // Keep the direct MP4 link usable without dialog support or JavaScript.
+  const dialog = document.querySelector('#filmDialog');
+  if (!dialog.showModal) return;
+  const play = document.querySelector('.film-play');
+  const video = dialog.querySelector('video');
+  const error = dialog.querySelector('[role="status"]');
+  play.setAttribute('aria-haspopup', 'dialog');
+
+  play.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    error.hidden = true;
+    dialog.showModal();
+    if (!video.src || video.error) {
+      video.poster = '/assets/omnilearn-film.webp';
+      video.src = play.href;
+    }
+    video.focus();
+    video.play().catch(reason => {
+      if (reason.name !== 'AbortError' && dialog.open) error.hidden = false;
+    });
+  });
+  video.addEventListener('error', () => { error.hidden = false; });
+  video.addEventListener('playing', () => { error.hidden = true; });
+  dialog.addEventListener('close', () => {
+    video.pause();
+    if (video.readyState) video.currentTime = 0;
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) video.pause();
+  });
+  window.addEventListener('pagehide', () => dialog.close());
 })();
