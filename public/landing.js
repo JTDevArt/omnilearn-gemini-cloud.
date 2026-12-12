@@ -1,6 +1,4 @@
 (() => {
-  const demo = document.querySelector('#productDemo');
-  const fallback = document.querySelector('#demoFallback');
   const header = document.querySelector('.landing-header');
   const menu = document.querySelector('.landing-menu');
   const nav = document.querySelector('#landingLinks');
@@ -22,9 +20,22 @@
     }
   });
 
-  demo.addEventListener('error', () => { fallback.hidden = false; }, true);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) demo.pause();
+  document.addEventListener('click', event => {
+    if (!menu.contains(event.target) && !nav.contains(event.target)) setMenu(false);
   });
-  window.addEventListener('pagehide', () => demo.pause());
+  header.addEventListener('focusout', event => {
+    if (!header.contains(event.relatedTarget)) setMenu(false);
+  });
+  window.matchMedia('(max-width: 54rem)').addEventListener('change', () => setMenu(false));
+
+  const poster = document.querySelector('#productDemo source');
+  const enlarge = document.querySelector('.enlarge');
+  const light = enlarge.href;
+  function updatePoster() {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    poster.media = dark ? 'all' : 'not all';
+    enlarge.href = dark ? poster.srcset : light;
+  }
+  window.addEventListener('omnilearn:themechange', updatePoster);
+  updatePoster();
 })();

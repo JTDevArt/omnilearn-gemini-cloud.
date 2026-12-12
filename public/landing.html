@@ -1,10 +1,13 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-type="software">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="Dari materi ke pemahaman: baca bab, tanya tutor AI, dan latihan dari sumber belajarmu di OmniLearn AI.">
-  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="Unggah PDF atau rekaman kelas ke OmniLearn AI. Baca ringkasan tiap bab, tanya tutor, lalu uji pemahamanmu lewat kuis.">
+  <meta name="theme-color" content="#b9e5ff">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <link rel="icon" href="/assets/omnilearn-study-mark.svg">
   <title>OmniLearn AI | Ruang belajar dari materimu</title>
   <script src="/theme.js"></script>
   <link rel="stylesheet" href="/fonts.css">
@@ -13,66 +16,84 @@
 </head>
 <body class="landing" data-ui-build="omnilearn-home-dashboard-redesign">
   <a class="landing-skip" href="#utama">Lewati navigasi</a>
-  <header class="landing-header">
-    <div class="landing-header-inner landing-width">
-      <a class="landing-brand" href="/" aria-label="OmniLearn AI, beranda"><span aria-hidden="true">✳︎</span> omni<span class="brand-accent">learn</span><small>AI</small></a>
-      <button class="landing-menu" aria-label="Buka navigasi" aria-expanded="false" aria-controls="landingLinks" type="button" hidden>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-      </button>
-      <nav id="landingLinks" aria-label="Navigasi utama">
-        <a href="#fitur">Fitur</a>
-        <a href="#cara-kerja">Cara kerja</a>
-        <a href="#faq">Bantuan</a>
-      </nav>
-      <div class="landing-header-actions">
-        <button data-cycle-theme type="button"><span data-theme-icon aria-hidden="true">◐</span><span class="landing-theme-label" data-theme-label>Ikuti perangkat</span></button>
-        <a class="landing-button landing-button-primary" href="/dashboard?view=home">Buka ruang belajar</a>
-      </div>
+  <header class="landing-header landing-width">
+    <a class="landing-brand" href="/" aria-label="OmniLearn AI, beranda"><img src="/assets/omnilearn-study-mark.svg" alt="" width="36" height="36">omni<span>learn</span></a>
+    <button class="landing-menu" aria-label="Buka navigasi" aria-expanded="false" aria-controls="landingLinks" type="button" hidden>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <nav id="landingLinks" aria-label="Navigasi utama">
+      <a href="#cara-kerja">Cara kerja</a>
+      <a href="#fitur">Fitur</a>
+      <a href="#faq">Pertanyaan umum</a>
+    </nav>
+    <div class="landing-header-actions">
+      <button data-cycle-theme type="button" aria-label="Ganti tema"><span data-theme-icon aria-hidden="true">◐</span></button>
+      <a class="landing-button" href="/dashboard?view=home">Buka aplikasi</a>
     </div>
   </header>
   <main id="utama" tabindex="-1">
     <section class="landing-hero" aria-labelledby="hero-title">
-      <div class="landing-width landing-hero-layout">
-        <div class="landing-hero-copy">
-          <img src="/mascot.svg" width="88" height="88" alt="" fetchpriority="high">
-          <h1 id="hero-title">Ubah pertanyaanmu jadi materi belajar.</h1>
-          <p>Tanya tutor tentang topik atau dokumenmu. Tinjau jawabannya, susun bab, lalu simpan materi untuk dibaca dan dilatih lagi.</p>
-          <div class="landing-hero-actions">
-            <a class="landing-button landing-button-primary" href="/dashboard?view=home">Mulai belajar</a>
-            <a class="landing-button landing-button-secondary" href="#cara-kerja">Lihat cara kerjanya</a>
-          </div>
+      <div class="landing-hero-copy" data-enter>
+        <svg class="paper-plane" aria-hidden="true" viewBox="0 0 252 150" fill="none">
+          <path d="M1 144C180 146 143 51 105 84S147 141 190 52" stroke="currentColor" stroke-dasharray="5 7" stroke-linecap="round" stroke-width="2.5"/>
+          <path fill="#ee752f" d="M144 22 247 3l-41 78-20-31z"/>
+          <path fill="#b84a1f" d="m177 36 5 34 65-67z"/>
+          <path fill="#ffc46b" d="m144 22 33 14 70-33zm38 48 8-25 57-42z"/>
+        </svg>
+        <h1 id="hero-title">Ubah catatan kelas<br>jadi <span>latihan soal</span></h1>
+        <p>Unggah PDF atau rekaman kelas. OmniLearn AI membantumu merangkum tiap bab dan membuat kuis dari materimu.</p>
+        <div class="landing-hero-actions">
+          <a class="landing-button" href="/dashboard?view=home">Mulai belajar
+            <svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+          </a>
+          <a class="landing-button secondary" href="#cara-kerja">Cara kerja</a>
         </div>
-        <figure class="landing-product-preview">
-            <a href="/dashboard?view=home" class="landing-preview-composer" aria-label="Buka beranda belajar OmniLearn">
-              <img src="/assets/home-preview-v153.webp" width="1056" height="660" fetchpriority="high" alt="Beranda OmniLearn dengan kolom pertanyaan, unggah materi, dan pilihan konteks jawaban">
-            </a>
-          <figcaption>Cuplikan ruang belajar dari versi sebelumnya.</figcaption>
-        </figure>
       </div>
+      <figure class="landing-product-preview" id="productDemo" data-enter>
+        <a href="/dashboard?view=home" class="landing-preview-composer" aria-label="Buka beranda belajar OmniLearn">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="/assets/landing-dashboard-dark.webp">
+            <img src="/assets/landing-dashboard-light.webp" width="2160" height="1215" fetchpriority="high" alt="Contoh Dashboard OmniLearn dengan progres bab, catatan, dan grafik aktivitas belajar mingguan">
+          </picture>
+        </a>
+        <a class="enlarge" href="/assets/landing-dashboard-light.webp" aria-label="Perbesar contoh Dashboard" title="Perbesar contoh Dashboard">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6"/></svg>
+        </a>
+      </figure>
     </section>
 
-    <section class="landing-section landing-width landing-demo" id="cara-kerja" aria-labelledby="workflow-title" tabindex="-1">
-      <div class="landing-section-heading">
-        <h2 id="workflow-title">Lihat bagaimana materimu dipakai.</h2>
-        <p>Rekaman versi sebelumnya memperlihatkan cara mengunggah sumber dan membuat kuis.</p>
-        <ol class="landing-route">
-          <li><a href="/dashboard?view=sources">Tambahkan sumber</a><span>Periksa teks yang terbaca.</span></li>
-          <li><a href="/dashboard?view=journey">Baca per bab</a><span>Tinjau judul dan isi sebelum belajar.</span></li>
-          <li><a href="/dashboard?view=quiz">Kerjakan kuis</a><span>Uji ingatan dan baca pembahasan.</span></li>
-        </ol>
-      </div>
+    <section class="landing-section landing-width landing-split" id="cara-kerja" aria-labelledby="workflow-title" tabindex="-1">
       <div>
-        <video id="productDemo" playsinline controls preload="none" width="1280" height="800" poster="/assets/demo-poster.jpg" aria-label="Demonstrasi alur belajar OmniLearn">
-          <source src="/assets/omnilearn-demo.mp4" type="video/mp4">Browser ini tidak mendukung video.
-        </video>
-        <p id="demoFallback" role="status" hidden>Video belum dapat diputar. <a href="/assets/omnilearn-demo.mp4">Unduh demonstrasi</a> atau buka ruang belajar.</p>
+        <h2 id="workflow-title">Cara belajar dari catatanmu</h2>
+        <ol class="landing-route">
+          <li><a href="/dashboard?view=sources">Tambahkan sumber</a><p>Unggah catatan dan periksa teks yang terbaca.</p></li>
+          <li><a href="/dashboard?view=journey">Baca per bab</a><p>Tanya tutor tentang bagian yang belum kamu pahami.</p></li>
+          <li><a href="/dashboard?view=quiz">Kerjakan kuis</a><p>Bandingkan jawabanmu dengan pembahasan soal.</p></li>
+        </ol>
+        <a class="recording" href="/assets/omnilearn-demo.mp4">Lihat rekaman versi sebelumnya (MP4)</a>
+      </div>
+      <div class="example">
+        <details>
+          <summary>
+            <span>Contoh flashcard · Biologi</span>
+            <svg width="102" height="92" viewBox="0 0 102 92" aria-hidden="true">
+              <path fill="#93cf76" d="M48 81C-3 84 0 20 92 5 96 64 79 86 48 81Z"/>
+              <path fill="#369b73" d="M48 81Q28 79 32 73L92 5C96 64 79 86 48 81Z"/>
+              <path d="M10 87 79 22M34 63l3-24m-2 24 30-3M55 43l2-15m-1 15 20-2" stroke="#175d4b" stroke-width="4" stroke-linecap="round" fill="none"/>
+            </svg>
+            Apa peran klorofil dalam fotosintesis?
+            <span class="reveal">Lihat jawaban</span>
+            <span class="conceal">Tutup jawaban</span>
+          </summary>
+          <p>Klorofil menyerap energi cahaya yang digunakan tumbuhan untuk membuat gula dari air dan karbon dioksida.</p>
+        </details>
       </div>
     </section>
 
     <section class="landing-section landing-tools" id="fitur" aria-labelledby="fitur-title" tabindex="-1">
       <div class="landing-width landing-split">
         <div class="landing-section-heading">
-          <h2 id="fitur-title">Lanjutkan dengan alat yang kamu perlukan.</h2>
+          <h2 id="fitur-title">Fitur untuk tiap sesi belajar</h2>
         </div>
         <dl class="landing-features">
           <div>
@@ -96,26 +117,26 @@
 
     <section class="landing-section landing-width landing-split landing-faq" id="faq" aria-labelledby="faq-title" tabindex="-1">
       <div class="landing-section-heading">
-        <h2 id="faq-title">Sebelum mulai.</h2>
+        <h2 id="faq-title">Pertanyaan umum</h2>
         <p>Cara kerja AI dan penyimpanan materimu.</p>
       </div>
       <div class="landing-faq-items">
         <details><summary>Apa yang bisa dipelajari di OmniLearn?</summary><p>Gunakan materi sendiri untuk bertanya kepada tutor, membaca ringkasan, menulis catatan, membuat mindmap, atau berlatih lewat kuis dan flashcard.</p></details>
-        <details><summary>Bagaimana jika PDF atau gambar sulit dibaca?</summary><p>OCR membantu mengekstrak teks ketika diperlukan. Kualitas scan memengaruhi hasil. Periksa kembali teks, angka, dan rumus; sumber tetap tersedia ketika analisis AI gagal.</p></details>
+        <details><summary>Bagaimana jika PDF atau gambar sulit dibaca?</summary><p>OCR membantu mengekstrak teks ketika diperlukan. Kualitas pindaian memengaruhi hasil. Periksa kembali teks, angka, dan rumus. Sumber tetap tersedia ketika analisis AI gagal.</p></details>
         <details><summary>Bagaimana dengan video dan YouTube?</summary><p>Unggah format audio atau video yang didukung, atau tambahkan tautan YouTube beserta transkrip yang boleh digunakan. Caption YouTube tidak diambil otomatis.</p></details>
-        <details><summary>Di mana materi saya disimpan?</summary><p>Pustaka dan file asli yang berhasil disimpan berada di browser perangkat ini melalui penyimpanan lokal. Buat cadangan JSON atau ZIP secara berkala. Sinkronisasi akun tersedia jika layanan akun dikonfigurasi dan kamu mengaktifkannya; file asli tetap perlu dicadangkan terpisah.</p><p>Dokumen diproses di server saat diperlukan. Konteks yang dipakai untuk permintaan AI dikirim ke penyedia yang dikonfigurasi. Jangan unggah informasi yang tidak boleh dibagikan ke layanan tersebut.</p></details>
+        <details><summary>Di mana materi saya disimpan?</summary><p>Pustaka dan file asli yang berhasil disimpan berada di browser perangkat ini melalui penyimpanan lokal. Buat cadangan JSON atau ZIP secara berkala. Sinkronisasi akun tersedia jika layanan akun dikonfigurasi dan kamu mengaktifkannya. File asli tetap perlu dicadangkan terpisah.</p><p>Dokumen diproses di server saat diperlukan. Konteks yang dipakai untuk permintaan AI dikirim ke penyedia yang dikonfigurasi. Jangan unggah informasi yang tidak boleh dibagikan ke layanan tersebut.</p></details>
         <details><summary>Apakah jawaban AI selalu benar?</summary><p>Tidak. Periksa informasi penting terhadap sumber, terutama kutipan, angka, dan rumus. Hasil yang tidak lolos validasi sumber perlu ditinjau sebelum dipakai belajar.</p></details>
       </div>
     </section>
 
     <section class="landing-final landing-width" aria-labelledby="landing-final-title">
-      <h2 id="landing-final-title">Mulai dari satu pertanyaan.</h2>
-      <a class="landing-button landing-button-primary" href="/dashboard?view=home">Buka ruang belajar</a>
+      <h2 id="landing-final-title">Mulai dari catatan hari ini</h2>
+      <a class="landing-button" href="/dashboard?view=home">Buka ruang belajar</a>
     </section>
   </main>
   <footer class="landing-footer landing-width">
     <span>OmniLearn AI</span>
-    <nav aria-label="Tautan footer"><a href="/dashboard?view=updates">Update List</a><a href="/dashboard?view=help">Bantuan</a><a href="/dashboard?view=account">Akun</a><a href="/dashboard?view=privacy">Privasi &amp; data</a></nav>
+    <nav aria-label="Tautan footer"><a href="/dashboard?view=updates">Pembaruan</a><a href="/dashboard?view=help">Bantuan</a><a href="/dashboard?view=account">Akun</a><a href="/dashboard?view=privacy">Privasi &amp; data</a></nav>
   </footer>
   <script src="/landing.js" defer></script>
 </body>
