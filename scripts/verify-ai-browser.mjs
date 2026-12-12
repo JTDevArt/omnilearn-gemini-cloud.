@@ -52,7 +52,7 @@ try {
   await details.locator('summary').click();
   assert.match(await details.innerText(),/Model: fixture-fallback/);
   const retryAt=Date.now()+3600000;
-  await page.route('**/api/source/analyze',route=>route.fulfill({status:429,json:{error:'Kuota harian fixture tercapai.',code:'GEMINI_DAILY_QUOTA',failureKind:'daily-quota',retryable:true,retryAt,stage:'source-analysis',requestId:'fixture'}}));
+  await page.route('**/api/chat',route=>route.fulfill({status:429,json:{error:'Kuota harian fixture tercapai.',code:'GEMINI_DAILY_QUOTA',failureKind:'daily-quota',retryable:true,retryAt,stage:'chat',requestId:'fixture'}}));
   await page.evaluate(async()=>{
     OmniProduct.addSource({name:'Keep this lesson.txt',text:'A radius joins the centre and boundary of a circle.'});
     await OmniProduct.saveOriginal(new File(['Original lesson bytes'],'Keep this lesson.txt',{type:'text/plain'}));
@@ -73,7 +73,7 @@ try {
     return {name:source.name,original:await(await OmniLocalLibrary.readFile(source.id,source.version)).text(),tasks:OmniProduct.pendingTasks().length};
   });
   assert.deepEqual(retained,{name:'Keep this lesson.txt',original:'Original lesson bytes',tasks:1});
-  await page.unroute('**/api/source/analyze');
+  await page.unroute('**/api/chat');
   await page.route('**/api/source/analyze',route=>route.fulfill({json:{blueprint:{title:'Geometry',topics:[]}}}));
   let heldStudy;
   await page.route('**/api/study',route=>{heldStudy=route;});

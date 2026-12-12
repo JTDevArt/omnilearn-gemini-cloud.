@@ -5,12 +5,12 @@ const {spawn}=require('node:child_process');
 const {chromium}=require('playwright');
 let server,browser,page;
 const report={status:'BLOCKED',checks:[],screenshots:[],failures:[],fixtures:'Synthetic source and manual exam; no live inference.'};
-const output=path.resolve('visual-qa');
+const output=path.resolve(process.env.OMNILEARN_QA_OUTPUT || 'visual-qa');
 async function run(){
  await fs.mkdir(output,{recursive:true});
  server=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:'0',NODE_ENV:'test',GEMINI_API_KEY:'TEST_ONLY_NOT_A_REAL_KEY'},stdio:['ignore','pipe','pipe']});
  const base=await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error('Server startup timeout')),15000);server.stdout.on('data',chunk=>{const port=String(chunk).match(/listening on port (\d+)/)?.[1];if(port){clearTimeout(timeout);resolve('http://127.0.0.1:'+port);}});server.once('exit',code=>reject(Error('Server exit '+code)));});
- browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+ browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage']});
  page=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce',colorScheme:'dark'});
  const errors=[];page.on('pageerror',error=>errors.push(error.message));let inference=0;
  await page.route(/\/api\/(chat|generate|source\/analyze|exam\/grade)/,route=>{inference++;return route.fulfill({status:503,json:{error:'No inference in UI verification'}});});

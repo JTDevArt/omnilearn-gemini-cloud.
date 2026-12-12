@@ -3,7 +3,7 @@ const {spawn}=require('node:child_process');const assert=require('node:assert/st
 const cwd=process.cwd();
 (async()=>{let browser;const server=spawn(process.execPath,['server.js'],{cwd,env:{...process.env,PORT:'0',NODE_ENV:'test',GEMINI_API_KEY:'TEST_ONLY_NOT_A_REAL_KEY'},stdio:['ignore','pipe','pipe']});try{
  const base=await new Promise((res,rej)=>{const timer=setTimeout(()=>rej(Error('start timeout')),15000);server.stdout.on('data',d=>{const port=String(d).match(/listening on port (\d+)/)?.[1];if(port){clearTimeout(timer);res('http://127.0.0.1:'+port)}})});
- browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage']});const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(base+'/dashboard?view=home');await page.locator('.home-composer').waitFor();
  await page.evaluate(async()=>{OmniProduct.addSource({name:'biology.pdf',text:'Lambung mengolah makanan',meta:{}});const source=OmniProduct.getCurrentSource();source.lessonTitle='Pencernaan manusia';source.subject='Biologi';await OmniProduct.persistAsync();});
  for(const theme of ['dark','light'])for(const width of [1440,1024,768,390,360])for(const view of ['subjects','profile','streaks','leaderboard']){
