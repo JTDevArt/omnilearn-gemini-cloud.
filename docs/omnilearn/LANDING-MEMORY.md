@@ -45,3 +45,8 @@ Correction lesson: earlier redesign passed automated tests but user rejected its
 - Owner accepted the overall Cinematic Knowledge Atlas direction. Preserve layout, editorial hierarchy, typography family, jade palette and section order. The approved seven-point refinement pass is verified in 33c945c. This supersedes the previous pending-direction status.
 - Use the 360px app captures for the phone viewer and the two dense film shots. Keep desktop detail and enlargement views. Change the whole flashcard at the caption boundary to avoid joining words. A single playback-driven line prevents conflicting progress signals.
 - Keep the restrained closing annotation, looser headline tracking and paired phone settings links. The refined preview and LP-03 asset notes live in prototypes/lp02. The original public film remains separate. Await explicit LP-03 authorization.
+
+## LP-03 · 2026-12-12 · approved integration
+
+- The owner authorized the refined LP-02 port. Candidate `360ef6a` serves `public/landing.{html,css,js}` and `public/assets/atlas/` at the existing public entry point. Keep the original film and captions reachable through the transcript. Prototype sources stay outside production packaging.
+- Compare static screenshots after fonts and the current responsive image finish loading, especially across 820/821px. Compare motion separately with normal playback. See STATE-LANDING.md for evidence and rollback. Await LP-04.

@@ -36,3 +36,15 @@ Stable decisions: LANDING-MEMORY.md
 - Evidence outside Git in /workspace/LP02-polish/after/Atlas.html and /workspace/OmniLearn-LP02-polish.zip. Includes before/after comparisons, recording, verification scripts and logs. Integration notes in prototypes/lp02/README.md.
 - Reused Impeccable and UI UX ProMax guidance, Ponytail for implementation, Verify and Stop for affected checks and AgentMemory through the Git capsule.
 - Stop. LP-03 prepared, awaiting explicit authorization. No main merge or deployment.
+
+## LP-03 · integration candidate · 2026-12-12
+
+- Owner authorized integration of refined LP-02 at `ac0c9cc9342a1945e56e408864d8bc4f0c59c922`. Candidate `360ef6ae613ff6911332d3e92297fa41a0ca56f3` on `feat/omnilearn-landing-v4`. This supersedes the earlier LP-03 hold.
+- Transferred the approved markup, typography, motion, mobile crops and polished film to the existing Express landing route. All 24 Atlas files match approved source bytes. Kept original MP4 and VTT in the transcript. Excluded prototypes from Docker and Cloud uploads. No app, API, CSP, dependency or storage changes.
+- Chromium on local Express passed both themes at 320, 360, 390, 768, 820, 821, 1024, 1440 and 1920px. Eight reduced-motion full-page pairs at 390/768/1024/1440 had zero differing pixels. Reviewed real-time paired recordings at 390 dark and 1440 light. Small independent playback timing differences are visible.
+- `scripts/verify-landing.cjs` passed autoplay, captions, offscreen pause, loop wrap, manual pause, keyboard navigation, theme persistence and Home entry. Updated the old static preview checks in `verify-remaining-pages.cjs` to assert responsive crops and reduced-motion opt-in playback. Help, updates, account, privacy, media ranges and VTT passed.
+- Lint, build, 224/224 tests, startup, Home, Dashboard, page interactions, remaining pages and study workspace passed. CSP nonces and origin checks passed. Six HTML safety fixtures executed no payloads. App checks used synthetic data.
+- Limits and evidence. Firefox and WebKit unavailable after prior download blocks. Tab hiding, data saver, autoplay rejection and media errors simulated. No real-device or live-provider claim. See `/workspace/OmniLearn-LP03.zip` for screenshots, recordings, harnesses and logs.
+- Skills used across phases include AgentMemory with Git fallback, Ponytail, Impeccable, Design Taste Frontend, UI UX ProMax, Playwright CLI, Verify and Stop, and Caveman.
+- Rollback on this branch with `git revert 360ef6ae613ff6911332d3e92297fa41a0ca56f3`, then rerun lint, tests, build and the restored remaining-pages check. No migration or user-data rollback.
+- Stop here. Await LP-04 authorization. No main merge or deployment.
