@@ -20,3 +20,11 @@ Merge this short contract into any existing AGENTS.md; never replace unrelated i
 ## Cross-account state
 
 Canonical PRD lives on the owner-approved shared docs ref. Initial proposal: the Account 01 design branch until an approved integration ref exists. Each account keeps its own `STATE-XX.md` on its assigned branch. Fetch/read other checkpoints without cherry-picking unrelated code. Do not edit another account's state or shared PRD without coordination. Report conflicting file ownership to the owner before integrating.
+
+## Landing V4 workstream (scoped override)
+
+For the public landing redesign only, use docs/omnilearn/PRD-LANDING-V4.md as the canonical landing-specific specification. It supersedes earlier landing V2/V3 and conflicting landing design instructions, not application/security contracts. The first authorized stage is LP-01 only when requested by the owner.
+
+At resume, read docs/omnilearn/LANDING-MEMORY.md and docs/omnilearn/STATE-LANDING.md first. Verify HEAD, working tree and the PRD blob ID. Read the full V4 PRD once when first executing it or when its version changes; otherwise reuse unchanged context and read only needed sections. Check relevant source/diffs, actual assets and real browser evidence. If supported project-scoped agentmemory is available, recall decisions and record reasons/lessons; the committed capsule and state are the fallback. Never claim memory persistence or cache savings without evidence.
+
+Work on feat/omnilearn-landing-v4. Preserve existing Account 01–04 contracts, app routes and security. LP-01 must deliver three isolated working hero/centered-film explorations and full-page storyboards; stop for owner selection. LP-02 requires full-page visual approval before production integration. No main merge or deployment authorization follows from this document. Update STATE-LANDING.md at each gate with evidence, actual product SHA, PRD blob, blockers and next authorized stage. Avoid rereading unrelated PRDs, reference research and unchanged files; do not skip required checks.

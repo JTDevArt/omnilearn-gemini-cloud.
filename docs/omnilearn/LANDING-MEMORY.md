@@ -1,0 +1,27 @@
+# OmniLearn Landing V4 — project memory capsule
+
+Updated: 2026-12-12 · Stable decisions; current progress is in [STATE-LANDING.md](STATE-LANDING.md).  
+Canonical spec: [PRD-LANDING-V4.md](PRD-LANDING-V4.md). Branch: feat/omnilearn-landing-v4.
+
+## Locked owner decisions
+- Public landing / only, navbar to footer. Authenticated Beranda/Dashboard/workspace are separate future work.
+- Premium, elegant, minimal, original EdTech with electric jade and expressive typography; "luxury" means craftsmanship, not pricing.
+- Reject centered black "Belajar tanpa batas" hero, standard glowing word/button and empty product frame. Changing color alone is not redesign.
+- Center a polished product film in its own prominent upper-middle stage. Preserve original 25-second film; autoplay muted and loop while visible/eligible; manual pause, reduced motion and media failure are real states.
+- Pelajarin.ai leads educational workflow references; Linear/Craft/Raycast/mymind/Readwise/Apple/Nothing contribute specific principles. Do not clone their assets/claims.
+- Prompt Motion source is prompt-motion.com (hyphen). PRD §7 contains credited source links and three adapted ready-to-run briefs.
+- Actual rendered visual and motion evidence + owner approval gate; green tests do not substitute. LP-01 isolated A/B/C hero+centered-film previews, then one selected full-page preview; no production changes until approved.
+- Preserve application behavior/data/security, vanilla JS/CSS/HTML and existing build. No new dependencies/services without approval. Known live app bugs remain separate; never portray them as fixed.
+
+## Proposed, not yet approved
+Knowledge Atlas (A), Cinematic Folio (B), Kinetic Index (C); test real licensed fonts; palette and timing starts in PRD. No direction selected yet.
+
+## Resume map
+1. Read this capsule + STATE-LANDING; check branch/HEAD/status and PRD blob (git rev-parse HEAD:docs/omnilearn/PRD-LANDING-V4.md).
+2. First use or changed PRD: read canonical spec once, record blob. Unchanged version: reuse instructions and consult only relevant section when needed.
+3. PRD lookup: §3 references; §4 concepts/type; §5 S01–S09 including centered film; §6 M01–M08; §7 PM-A/B/C and sources; §8 tech/accessibility; §9 phase gates; §10 acceptance; §11 skills; §12 memory.
+4. Check actual relevant source/diffs before editing. Reuse research/evidence; only refresh missing or stale relevant parts. Never reset dirty work.
+5. If project-scoped agentmemory exists, recall decisions and save reasons/lessons; Git is fallback and canonical. Never store secrets or personal materials. No claimed cache hit/savings without measurements.
+6. Update state at each stop gate with product SHA, PRD blob, evidence, skills actually used, blockers and next authorized action. Preserve rejected decisions to avoid repeating them.
+
+Correction lesson: earlier redesign passed automated tests but user rejected its visual quality and found live failures. Use actual browser screenshots, recordings and independent critique; never infer premium visual quality from CI.
