@@ -1,3 +1,9 @@
+# Account 02 | Release verification hold · 2026-12-12
+
+- Candidate 3e7291c46f060172a752b1893e4ff6472eb2d5d1 is unchanged. git ls-remote confirmed main 82552c274cab00c0ce17c3a8c4d68dfb9a43b433. gh api confirmed candidate CI 48965624368 and five Vercel statuses passed. Both release handoffs still hold. Only documentation changed after ea561e5.
+- curl to the staging dashboard and deployment API failed at CONNECT 403 including approved retries. Shared browser initialization failed. GitHub denied configuration metadata. No staging credentials or authorized test accounts available locally. Playwright CLI guidance used. Ponytail, verify-and-stop and caveman unavailable. No live test, clearance, regression finding or main action.
+- Next, supply a reachable immutable staging URL with tester access, read-only gateway and configuration access, and two verified staging accounts through secure channels. Verify provider calls, account separation, deployed limits and proxy topology before 03/04 sign-off. Only this account log changed.
+
 # Account 02 | 02.5 provider reliability · 2026-12-12
 
 Resumed f56e3743c524d68ba6e5bcc5126b064ff108110a on feat/omnilearn-learning-engine. Implementation 0036a86941f5004ec36fe2b35c73eeefd4e75851. Live acceptance blocked.
