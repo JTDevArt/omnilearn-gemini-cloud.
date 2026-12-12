@@ -122,8 +122,10 @@
       try {await OmniProduct.stageUpload(task.file,task.sourceId);}
       catch(error) {task.state='failed';task.message=error.message;}
     }
+    // Completed tasks release their file while pumping. Return the original selection to the composer.
+    const accepted = added.map(task => task.file);
     draw();await pump();
-    return added.map(task => task.file);
+    return accepted;
   }
   document.addEventListener('paste',event=>{
     const files=Array.from(event.clipboardData?.files || []);

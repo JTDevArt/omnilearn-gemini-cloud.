@@ -1637,9 +1637,19 @@
   let recorder, recordingStream;
   async function recordAudio(button) {
     const status = panel.querySelector('#recordStatus');
+    const label = button.querySelector('span') || button;
+    const onHome = button.closest('.home-composer');
+    function enableRecorder() {
+      button.disabled = false;
+      if (onHome && document.activeElement === document.body) button.focus({ preventScroll: true });
+    }
+    function showRecording(active) {
+      button.setAttribute('aria-pressed', String(active));
+      label.textContent = active ? 'Selesai merekam' : onHome ? 'Rekam' : 'Rekam audio';
+    }
     if (recorder?.state === 'recording') {
+      button.disabled = true;
       recorder.stop();
-      button.textContent = '● Rekam audio';
       return;
     }
     if (!window.MediaRecorder || !navigator.mediaDevices?.getUserMedia) {
@@ -1648,26 +1658,37 @@
           'Rekaman tidak didukung. Upload file audio sebagai alternatif.';
       return;
     }
+    button.disabled = true;
+    if (status) status.textContent = 'Menunggu izin mikrofon…';
     try {
-      recordingStream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-      });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const release = () => stream.getTracks().forEach(track => track.stop());
+      if (!button.isConnected) {
+        release();
+        return;
+      }
+      recordingStream = stream;
       const chunks = [];
       let size = 0;
-      recorder = new MediaRecorder(recordingStream);
+      recorder = new MediaRecorder(stream);
+      let failed = false;
       const limit = window.OmniCapabilities?.maxFileBytes || 15 * 1024 * 1024;
       recorder.ondataavailable = (e) => {
         if (e.data.size) {
           size += e.data.size;
           if (size > limit) {
-            recorder.stop();
+            if (recorder.state === 'recording') recorder.stop();
             return;
           }
           chunks.push(e.data);
         }
       };
       recorder.onstop = async () => {
-        recordingStream.getTracks().forEach((track) => track.stop());
+        release();
+        showRecording(false);
+        enableRecorder();
+        if (failed) return;
+        if (status) status.textContent = '';
         if (size > limit) {
           toast('Rekaman melebihi ' + formatFileSize(limit) + '. Coba rekam lebih singkat.');
           return;
@@ -1675,23 +1696,44 @@
         const type = recorder.mimeType;
         const name = type.includes('mp4') ? 'rekaman.m4a' : 'rekaman.webm';
         const file = new File(chunks, name, { type });
+        if (onHome) {
+          const retry = document.createElement('button');
+          retry.type = 'button';
+          retry.textContent = 'Unggah ulang rekaman';
+          retry.onclick = async () => {
+            retry.disabled = true;
+            try {
+              const accepted = await window.OmniUploads.enqueue([file]);
+              if (accepted.length) return retry.remove();
+            } catch {
+              toast('Antrean unggahan belum tersedia.');
+            } finally {
+              retry.disabled = false;
+            }
+            status.after(retry);
+          };
+          await retry.onclick();
+          return;
+        }
         workspace.hidden = false;
         panel.hidden = true;
         await uploadFile(file);
       };
       recorder.onerror = () => {
-        recordingStream.getTracks().forEach((track) => track.stop());
+        failed = true;
+        release();
         if (status)
           status.textContent = 'Rekaman gagal; coba upload file audio.';
       };
       recorder.start(1000);
-      button.textContent = '■ Selesai merekam';
+      showRecording(true);
       if (status)
         status.textContent = 'Mikrofon aktif. Klik selesai saat rekaman cukup.';
     } catch {
-      if (status)
-        status.textContent =
-          'Izin mikrofon tidak diberikan atau perangkat tidak tersedia.';
+      recordingStream?.getTracks().forEach(track => track.stop());
+      if (status) status.textContent = 'Izin mikrofon tidak diberikan atau perangkat tidak tersedia.';
+    } finally {
+      enableRecorder();
     }
   }
   const mapObserver = new MutationObserver(() => {

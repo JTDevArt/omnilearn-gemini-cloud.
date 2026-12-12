@@ -11,9 +11,27 @@
           "'": "&#39;",
         })[c],
     );
+  let homeVisited = false;
+  let dashboardVisited = false;
   const HOME_DRAFT_KEY = 'omnilearn-home-draft';
   const action = (label, view) =>
     `<button data-open="${view}">${label}</button>`;
+  function animateMetrics(stats, items) {
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    if (motion.matches) return;
+    const counters = stats.querySelectorAll(':scope > a strong');
+    const format = new Intl.NumberFormat('id-ID');
+    const start = performance.now();
+    function tick(now) {
+      if (!stats.isConnected) return;
+      const progress = motion.matches ? 1 : Math.min(1, Math.max(0, now - start) / 420);
+      counters.forEach((counter, i) => {
+        counter.textContent = format.format(Math.round(items[i][0] * (1 - (1 - progress) ** 3)));
+      });
+      if (progress < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
   function updateProfile(name, level) {
     const badge = document.querySelector('.product-top .master-profile');
     badge.textContent = name || 'Profil';
@@ -35,7 +53,7 @@
     const { dashboardMetrics } = await import('./dashboard-metrics.js');
     if (!host.isConnected || host.dashboardRenderId !== renderId || host.hidden)
       return;
-    host.classList.remove("video-learning");
+    host.classList.remove("video-learning", "home-enter", "dashboard-enter");
     host.classList.toggle('master-home-mode', view === 'home');
     host.classList.toggle('master-dashboard-mode', view === 'dashboard');
     for (const page of ['notes','pinned','subjects','streaks','profile','leaderboard','updates'])
@@ -45,7 +63,7 @@
     const dashboard = dashboardMetrics(sources, profile, state.activity);
     updateProfile(profile.name, summary.level);
     const title = {
-      home: "Apa yang ingin kamu pahami?",
+      home: "Mau belajar <span>apa hari ini?</span>",
       dashboard: "Ringkasan belajarmu",
       notes: "Catatan",
       subjects: "Mata Pelajaran",
@@ -322,12 +340,12 @@
     if (view === "home") {
       const hero = host.querySelector('.master-heading');
       hero.classList.add('home-hero');
-      if (profile.name?.trim()) {
-        const greeting = document.createElement('p');
-        greeting.className = 'home-greeting';
-        greeting.textContent = 'Halo, ' + profile.name.trim();
-        hero.querySelector('h1').before(greeting);
-      }
+      const greeting = document.createElement('p');
+      greeting.className = 'home-greeting';
+      greeting.textContent = profile.name?.trim() ? 'Halo, ' + profile.name.trim() + '!' : 'Selamat datang di OmniLearn';
+      hero.querySelector('h1').before(greeting);
+      host.classList.toggle('home-enter', !homeVisited);
+      homeVisited = true;
       const desk = document.createElement('div');
       desk.className = 'home-study-desk';
       const stage = document.createElement('div');
@@ -339,8 +357,6 @@
       chat.className = 'home-session';
       chat.setAttribute('aria-label', 'Tutor AI');
       chat.innerHTML = `<form class="home-composer master-composer">
-        <label class="home-input-label" for="homeQuestion">Pertanyaan untuk tutor</label>
-        <textarea id="homeQuestion" placeholder="Contoh: Mengapa bulan terlihat berubah bentuk?" required maxlength="8000" rows="2"></textarea>
         <div class="home-chat-settings">
           <fieldset class="chat-scope"><legend>Konteks jawaban</legend>
             <button type="button" data-chat-scope="general">Tanya umum</button>
@@ -351,17 +367,23 @@
             <div class="home-source-actions"><button type="button" data-choose-source aria-haspopup="dialog"></button><button type="button" data-paste-material aria-haspopup="dialog">Tempel materi</button></div>
           </section>
         </div>
+        <ul class="home-staged-files" aria-label="File yang dipilih" hidden></ul>
+        <div class="file-feedback">
+          <p data-file-status role="status"></p>
+          <button type="button" data-confirm-files hidden>Unggah file</button>
+        </div>
+        <label class="home-input-label" for="homeQuestion">Pertanyaan untuk tutor</label>
+        <textarea id="homeQuestion" placeholder="Tulis pertanyaan atau ceritakan apa yang ingin kamu pelajari…" required maxlength="8000" rows="3"></textarea>
         <div class="home-composer-actions">
-          <button type="button" data-record-audio><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11a6 6 0 0 0 12 0m-6 6v4m-3 0h6"/></svg>Rekam</button>
+          <button type="button" data-record-audio aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11a6 6 0 0 0 12 0m-6 6v4m-3 0h6"/></svg><span>Rekam</span></button>
           <button type="button" data-home-picker disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M5 15v5h14v-5"/></svg>Unggah</button>
           <button type="button" data-transcript><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>YouTube</button>
-          <button class="primary" type="submit">Kirim <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-5 5 5-5 5 5"/></svg></button>
+          <button class="primary" type="submit" aria-label="Kirim" aria-keyshortcuts="Control+Enter Meta+Enter" title="Kirim (Ctrl atau ⌘ + Enter)"><span>Kirim</span> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-5 5 5-5 5 5"/></svg></button>
         </div>
         <input id="homeFilePicker" type="file" multiple hidden>
-        <p id="homeDropHint" class="home-drop-hint" hidden>Seret file ke kotak ini atau pilih Unggah.</p>
-        <ul class="home-staged-files" aria-label="File yang dipilih" hidden></ul>
-        <button type="button" data-confirm-files hidden>Unggah file</button>
-        <p data-file-status role="status"></p><span id="recordStatus" role="status"></span>
+        <p id="homeDropHint" class="home-drop-hint" hidden>Lepaskan file di sini untuk menambahkannya.</p>
+        <span id="recordStatus" role="status"></span>
+        <span data-chat-status role="status"></span>
       </form>
       <div class="home-study-suggestions" role="group" aria-label="Saran belajar">
         <button type="button" data-study-prompt="Jelaskan fotosintesis dengan satu contoh sederhana.">Fotosintesis</button>
@@ -433,6 +455,12 @@
         draftInput.focus();
       };
       const form = draftInput.form;
+      draftInput.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing) {
+          event.preventDefault();
+          if (!event.repeat) form.requestSubmit();
+        }
+      });
       import('./home-drop.js').then(({mountHomeFiles}) => {
         if (!form.isConnected || !window.OmniUploads) return;
         mountHomeFiles(form, window.OmniUploads, window.OmniCapabilities);
@@ -445,11 +473,15 @@
         e.preventDefault();
         const submitted = draftInput.value;
         const button = form.querySelector('button[type="submit"]');
-        if (button.disabled) return;
+        if (button.disabled || !submitted.trim()) return;
+        const status = form.querySelector('[data-chat-status]');
+        status.textContent = 'Mengirim pertanyaan…';
+        form.setAttribute('aria-busy', 'true');
         form.setAttribute('data-submitting', '');
         button.disabled = true;
         Promise.resolve(api.submitDashboardChat(submitted))
           .then(async result => {
+            status.textContent = '';
             if (result?.ok !== true) return;
             const {clearSubmittedDraft} = await import('./home-draft.js');
             let cleared = false;
@@ -460,11 +492,9 @@
               visibleDraft.style.height = '';
             }
           })
-          .catch(error => {
-            const status = chat.querySelector('#recordStatus');
-            status.textContent = error?.message || 'Pesan belum terkirim.';
-          })
+          .catch(() => { status.textContent = 'Pesan belum terkirim. Coba lagi.'; })
           .finally(() => {
+            form.removeAttribute('aria-busy');
             form.removeAttribute('data-submitting');
             api.refreshChatControls();
             if (draftInput.isConnected) draftInput.focus();
@@ -491,13 +521,12 @@
       const resume = host.querySelector(':scope > .home-continuation');
       if (resume) studyContext.append(resume);
       else studyContext.append(window.OmniHtml.fragment('<h2>Lanjut belajar</h2><p>Materi yang kamu buka akan muncul di sini.</p><a href="/dashboard?view=dashboard" data-view="dashboard">Buka Dashboard</a>'));
-      desk.append(studyContext);
       const collection = library(false, 'Catatan belajarmu');
       collection.classList.add('home-library', 'workspace-library');
       collection.querySelector('h2').insertAdjacentHTML('afterend', '<a class="manage-folders" href="/dashboard?view=subjects" data-view="subjects">Kelola folder</a>');
       const shelf = document.createElement('div');
       shelf.className = 'home-library-layout';
-      shelf.append(collection, tools);
+      shelf.append(studyContext, collection, tools);
       host.append(shelf);
       pick.onclick = () => openSourcePicker(pick, source => {
         showSource(source);
@@ -512,22 +541,47 @@
       host.querySelector('h1').textContent = `Selamat ${hour < 11 ? 'pagi' : hour < 15 ? 'siang' : hour < 18 ? 'sore' : 'malam'}${profile.name ? ', ' + profile.name : ''}!`;
       host.querySelector('.master-heading').insertAdjacentHTML('beforeend', '<button type="button" class="primary" data-create-note>Buat Catatan</button>');
       host.querySelector('[data-create-note]').onclick = event => openMaterialDialog(event.currentTarget, true);
-      host.querySelector('.master-heading p').textContent=summary.answered
-        ? summary.answered+' jawaban kuis tersimpan'+(summary.accuracy===null?'':' · '+summary.accuracy+'% benar')
-        : 'Progres belajar dan materi tersimpan.';
+      const today = new Intl.DateTimeFormat('id-ID', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta',
+      }).format(new Date());
+      host.querySelector('.master-heading p').textContent = summary.accuracy === null
+        ? today : today + ' · Akurasi kuis ' + summary.accuracy + '%';
       const summaryItems = [
-        [dashboard.materials, 'Materi tersimpan', 'notes', 'M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5'],
-        [summary.streak, 'Hari beruntun', 'streaks', 'M12 3c1 5 6 6 6 11a6 6 0 1 1-12 0c0-3 2-5 3-6 0 3 1 4 3 4 1-3 1-6 0-9Z'],
-        [metrics.cardsDue, 'Flashcard siap diulang', dashboard.reviewSourceId ? 'cards' : 'notes', 'M5 7h15v13H5zM3 16V3h14M8 11h9m-9 4h6'],
-        [dashboard.focusMinutes, 'Menit fokus', '#dashboard-focus', 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18']
+        [dashboard.subjects, 'Mata pelajaran', 'subjects', 'M12 5v16M12 5C8 3 5 3 2 4v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-3-1-6-1-10 1Z'],
+        [dashboard.notes, 'Catatan terisi', 'notes', 'M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5'],
+        [summary.answered, 'Soal kuis dijawab', 'quiz', 'M8 5H5v16h14V5h-3M8 3h8v4H8Zm0 11 3 3 5-6'],
+        [metrics.xp, 'Total XP', 'profile', 'm12 2 3 6.5 7 1-5 5 1 7-6-3.4-6 3.4 1-7-5-5 7-1Z'],
       ];
-      host.append(window.OmniHtml.fragment(`<div class="master-stats dashboard-summary">${summaryItems.map(([value, label, route, path]) => {
-        const navigation = route.startsWith('#') ? `href="${route}" data-focus-shortcut`
-          : `href="/dashboard?view=${route}" data-view="${route}"${route === 'cards' ? ' data-review-due' : ''}`;
-        return `<a ${navigation}><i class="dashboard-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg></i><div><strong>${escape(value)}</strong><span>${escape(label)}</span></div></a>`;
-      }).join('')}</div>`));
-      const level = section('Progres level', window.OmniHtml.fragment(`<div class="progress-level"><div><strong>Level ${metrics.level}</strong><span>${metrics.xp} XP</span></div><progress max="100" value="${metrics.levelProgress}" aria-label="Progres XP">${metrics.levelProgress}%</progress><p>${metrics.nextLevelXp-metrics.xp} XP menuju level ${metrics.level+1}</p></div>`));
+      const stats = document.createElement('div');
+      stats.className = 'master-stats dashboard-summary';
+      for (const [value, label, route, path] of summaryItems) {
+        stats.append(window.OmniHtml.fragment(`<a href="/dashboard?view=${route}" data-view="${route}" aria-label="${label}, ${value}">
+          <i class="dashboard-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${path}"/></svg></i>
+          <div><strong>${value.toLocaleString('id-ID')}</strong><span>${label}</span></div></a>`));
+      }
+      const reviewRoute = dashboard.reviewSourceId ? 'cards' : 'notes';
+      stats.append(window.OmniHtml.fragment(`<div class="dashboard-links">
+        <a href="/dashboard?view=notes" data-view="notes"><strong>${dashboard.materials}</strong> Materi tersimpan</a>
+        <a href="/dashboard?view=${reviewRoute}" data-view="${reviewRoute}" ${dashboard.reviewSourceId ? 'data-review-due' : ''}><strong>${metrics.cardsDue}</strong> Flashcard siap diulang</a>
+        <a href="#dashboard-focus" data-focus-shortcut><strong>${dashboard.focusMinutes}</strong> Menit fokus</a>
+      </div>`));
+      host.append(stats);
+      const level = section('Progres level', window.OmniHtml.fragment(`
+        <div class="progress-level">
+          <strong>Level ${metrics.level}</strong>
+          <progress max="100" value="${metrics.levelProgress}" aria-label="Progres XP">${metrics.levelProgress}%</progress>
+          <span>${metrics.nextLevelXp - metrics.xp} XP menuju level ${metrics.level + 1}</span>
+        </div>
+        <a href="/dashboard?view=streaks" data-view="streaks">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 2c1 5 7 7 7 13a7 7 0 1 1-14 0c0-3 2-6 4-7-1 3 0 4 2 5 2-3 2-7 1-11Z"/></svg>
+          <strong>${summary.streak}</strong> hari beruntun
+        </a>`));
       level.classList.add('dashboard-level');
+      if (!dashboardVisited) {
+        dashboardVisited = true;
+        host.classList.add('dashboard-enter');
+        animateMetrics(stats, summaryItems);
+      }
       host.querySelector('[data-review-due]')?.addEventListener('click', event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
@@ -547,7 +601,8 @@
         <label class="dashboard-period">Periode
           <select><option value="7">7 hari</option><option value="14">14 hari</option><option value="30">30 hari</option></select>
         </label>
-        <div class="dashboard-chart"></div><p>Jumlah aktivitas per hari · Waktu Jakarta<span data-chart-hint hidden> · Geser untuk melihat semua tanggal</span></p>`));
+        <div class="chart-summary"><strong data-chart-total></strong> · Waktu Jakarta<span data-chart-hint hidden> · Geser untuk melihat tanggal lain</span></div>
+        <div class="dashboard-chart"></div><p data-day-detail role="status"></p>`));
       chart.classList.add('dashboard-weekly');
       const chartBars = chart.querySelector('.dashboard-chart');
       const period = chart.querySelector('select');
@@ -555,25 +610,58 @@
       recent.classList.add('dashboard-recent');
       const dates = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', timeZone: 'UTC' });
       const labels = { lesson: 'Bab dipelajari', quiz: 'Jawaban kuis', review: 'Ulangan flashcard', note: 'Catatan disimpan', focus: 'Sesi fokus selesai' };
-      function drawActivity() {
+      function drawActivity(event) {
         const activity = api.snapshot().activity;
         const totals = dashboardMetrics(sources, profile, activity, Date.now(), Number(period.value));
         host.querySelector('[data-focus-shortcut] strong').textContent = totals.focusMinutes.toLocaleString('id-ID');
-        host.querySelector('.dashboard-summary [data-view=streaks] strong').textContent = activitySummary(activity).streak;
+        level.querySelector('[data-view=streaks] strong').textContent = activitySummary(activity).streak;
         const max = Math.max(1, ...totals.week.map(day => day.count));
-        chartBars.replaceChildren(window.OmniHtml.fragment(`<ol class="study-chart-bars${totals.week.length > 7 ? ' is-expanded' : ''}" role="list" aria-label="Aktivitas harian">${totals.week.map(day => {
-          const label = dates.format(new Date(day.day + 'T00:00:00Z'));
-          return `<li aria-label="${label}, ${day.count} aktivitas">
-            <span class="study-chart-track" aria-hidden="true"><span style="--activity:${day.count / max}"></span></span>
-            <strong aria-hidden="true">${day.count}</strong><time datetime="${day.day}" aria-hidden="true">${label}</time></li>`;
+        const total = totals.week.reduce((sum, day) => sum + day.count, 0);
+        chart.querySelector('[data-chart-total]').textContent = total.toLocaleString('id-ID') + ' aktivitas';
+        const weekdays = new Intl.DateTimeFormat('id-ID', { weekday: 'short', timeZone: 'UTC' });
+        chartBars.replaceChildren(window.OmniHtml.fragment(`<ol class="study-chart-bars${totals.week.length > 7 ? ' is-expanded' : ''}" aria-label="Aktivitas harian">${totals.week.map(day => {
+          const date = new Date(day.day + 'T00:00:00Z');
+          return `<li><button type="button" aria-pressed="false" aria-label="${dates.format(date)}, ${day.count} aktivitas">
+            <strong>${day.count}</strong>
+            <span class="study-chart-track"><span style="--activity:${day.count / max}"></span></span>
+            <time datetime="${day.day}">${weekdays.format(date)}<small>${dates.format(date)}</small></time>
+          </button></li>`;
         }).join('')}</ol>`));
         const bars = chartBars.querySelector('ol');
-        const canScroll = bars.scrollWidth > bars.clientWidth;
-        chart.querySelector('[data-chart-hint]').hidden = !canScroll;
-        if (canScroll) {
-          bars.tabIndex = 0;
-          bars.scrollLeft = bars.scrollWidth;
+        if (event?.type === 'change') bars.classList.add('redraw');
+        const detail = chart.querySelector('[data-day-detail]');
+        const buttons = [...bars.querySelectorAll('button')];
+        function selectDay(index) {
+          const day = totals.week[index];
+          buttons.forEach((button, i) => {
+            button.tabIndex = i === index ? 0 : -1;
+            button.setAttribute('aria-pressed', String(i === index));
+          });
+          const events = Array.isArray(activity?.events) ? activity.events.filter(event => event?.day === day.day) : [];
+          const counts = new Map();
+          for (const event of events) {
+            const label = labels[event.type] || 'Aktivitas';
+            counts.set(label, (counts.get(label) || 0) + 1);
+          }
+          const breakdown = [...counts].map(([label, count]) => count + ' ' + label.toLocaleLowerCase('id-ID'));
+          const date = dates.format(new Date(day.day + 'T00:00:00Z'));
+          detail.textContent = date + ' · ' + (breakdown.join(' · ') || 'Tidak ada aktivitas.');
         }
+        buttons.forEach((button, index) => {
+          button.onclick = () => selectDay(index);
+          button.onkeydown = event => {
+            if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+            event.preventDefault();
+            const next = index + (event.key === 'ArrowRight' ? 1 : -1);
+            if (buttons[next]) {
+              buttons[next].focus();
+              selectDay(next);
+            }
+          };
+        });
+        selectDay(buttons.length - 1);
+        chart.querySelector('[data-chart-hint]').hidden = bars.scrollWidth <= bars.clientWidth;
+        bars.scrollLeft = bars.scrollWidth;
         recent.querySelector('[data-history]').replaceChildren(window.OmniHtml.fragment(totals.recent.length
           ? `<ul class="dashboard-activity">${totals.recent.map(event => {
             const detail = event.type === 'focus' ? `${Number(event.minutes) || 0} menit` : event.topic;
@@ -601,8 +689,11 @@
       collection.querySelector('h2').after(subjectsLink);
       const planning = document.createElement('div');
       planning.className = 'dashboard-planning-column';
-      planning.append(timer, level);
-      overview.append(collection, planning, chart, recent);
+      planning.append(timer);
+      overview.append(chart, recent);
+      const resume = host.querySelector(':scope > .home-continuation');
+      if (resume) overview.append(resume);
+      overview.append(collection, planning);
       host.append(overview);
       const video = section(
         "Lanjutkan dari video",
@@ -919,7 +1010,7 @@
         }
       }
     }
-    if (host.isConnected && host.dashboardRenderId === renderId) {
+    if (view !== 'home' && view !== 'dashboard' && host.isConnected && host.dashboardRenderId === renderId) {
       const { enterView } = await import('./ui-motion.js');
       if (host.dashboardRenderId === renderId) enterView(host);
     }

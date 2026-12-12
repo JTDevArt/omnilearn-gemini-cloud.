@@ -40,27 +40,64 @@ export function mountHomeFiles(form, uploads, capabilities = {}) {
   if (capabilities.extensions?.length) picker.accept = capabilities.extensions.join(',');
   const limit = capabilities.maxFilesPerQueue || 5;
 
+  const rows = new Map();
+  function createRow(file) {
+    const row = document.createElement('li');
+    const details = document.createElement('div');
+    const name = document.createElement('span');
+    name.textContent = file.name;
+    const size = document.createElement('small');
+    size.textContent = formatFileSize(file.size);
+    details.append(name, size);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', 'Lepas ' + file.name);
+    remove.onclick = () => {
+      const index = selected.indexOf(file);
+      selected.splice(index, 1);
+      draw();
+      (list.children[index]?.querySelector('button') || list.lastElementChild?.querySelector('button') || browse).focus();
+      status.classList.remove('file-error');
+      status.textContent = file.name + ' dilepas.';
+    };
+    row.append(window.OmniHtml.fragment(`<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+      <path d="M6 2h8l5 5v15H5V2zM14 2v6h5M8 12h8M8 16h6"/>
+    </svg>`), details, remove);
+    return row;
+  }
+
   function draw() {
-    list.replaceChildren(...selected.map((file, index) => {
-      const row = document.createElement('li');
-      const name = document.createElement('span');
-      name.textContent = file.name;
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.textContent = 'Lepas';
-      remove.setAttribute('aria-label', 'Lepas ' + file.name);
-      remove.disabled = pending;
-      remove.onclick = () => {
-        selected.splice(index, 1);
-        draw();
-        (list.children[index]?.querySelector('button') || list.lastElementChild?.querySelector('button') || browse).focus();
-        status.textContent = file.name + ' dilepas.';
-      };
-      row.append(name, remove);
-      return row;
-    }));
+    const previousHeight = list.offsetHeight;
+    const offsets = new Map();
+    for (const row of rows.values()) offsets.set(row, row.offsetTop);
+    for (const [file, row] of rows) {
+      if (!selected.includes(file)) {
+        row.remove();
+        rows.delete(file);
+      }
+    }
+    for (const file of selected) {
+      if (!rows.has(file)) {
+        const row = createRow(file);
+        rows.set(file, row);
+        list.append(row);
+      }
+      rows.get(file).querySelector('button').disabled = pending;
+    }
     list.hidden = !selected.length;
-    confirm.hidden = list.hidden;
+    const nextHeight = list.offsetHeight;
+    if (previousHeight > nextHeight && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      list.hidden = false;
+      const timing = {duration: 160, easing: 'ease-out'};
+      for (const row of rows.values()) {
+        const distance = offsets.get(row) - row.offsetTop;
+        if (distance) row.animate([{transform: 'translateY(' + distance + 'px)'}, {transform: 'none'}], timing);
+      }
+      const collapse = list.animate([{height: previousHeight + 'px'}, {height: nextHeight + 'px'}], timing);
+      collapse.onfinish = () => { list.hidden = !selected.length; };
+    }
+    confirm.hidden = !selected.length;
     confirm.disabled = pending;
     confirm.textContent = pending ? 'Mengunggah…' : `Unggah ${selected.length} file`;
     browse.disabled = pending;
@@ -83,6 +120,7 @@ export function mountHomeFiles(form, uploads, capabilities = {}) {
       }
     }
     draw();
+    status.classList.toggle('file-error', errors.length > 0);
     status.textContent = [added ? `${added} file siap diunggah.` : '', ...errors].filter(Boolean).join(' ');
   }
 
@@ -95,7 +133,8 @@ export function mountHomeFiles(form, uploads, capabilities = {}) {
     if (!selected.length || pending) return;
     pending = true;
     draw();
-    status.textContent = 'Memasukkan file ke antrean…';
+    status.classList.remove('file-error');
+    status.textContent = 'Memproses file di antrean unggahan…';
     try {
       const queued = await uploads.enqueue(selected);
       for (const file of queued) {
@@ -106,6 +145,7 @@ export function mountHomeFiles(form, uploads, capabilities = {}) {
         ? 'Periksa hasil unggahan di antrean. Pilih materi yang tersimpan untuk dipakai di tutor.'
         : 'File masih siap diunggah. Periksa pesan antrean.';
     } catch {
+      status.classList.add('file-error');
       status.textContent = 'Antrean unggahan belum tersedia. Coba lagi.';
     } finally {
       pending = false;
