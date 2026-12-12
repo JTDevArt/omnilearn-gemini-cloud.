@@ -62,12 +62,12 @@
       revision = saved?.revision || 0;
       return saved?.value || null;
     }); },
-    save(value) {
+    save(value, original) {
       const copy = structuredClone(value);
       return enqueue(async () => {
         const db = await open();
         return new Promise((resolve, reject) => {
-          const tx = db.transaction('state', 'readwrite');
+          const tx = db.transaction(original ? ['state','files'] : 'state', 'readwrite');
           const store = tx.objectStore('state');
           let conflict = false;
           const request = store.get('library');
@@ -77,6 +77,7 @@
               tx.abort();
               return;
             }
+            if (original) tx.objectStore('files').put(original.file, original.key);
             store.put({ revision: revision + 1, value: copy }, 'library');
           };
           tx.oncomplete = () => {

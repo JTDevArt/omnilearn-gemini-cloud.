@@ -206,14 +206,14 @@
     freeChat,
     freeNote: sessionStorage.getItem('omnilearn-free-note') || '',
   });
-  function saveDurable() {
+  function saveDurable(original) {
     if (!durableAvailable)
       return Promise.reject(new Error('Penyimpanan perangkat tidak tersedia.'));
     const sequence = ++saveSequence;
     pendingWrites++;
     unsavedChanges = true;
     const copy = structuredClone(snapshot());
-    durableWrite = Promise.resolve().then(() => window.OmniLocalLibrary.save(copy));
+    durableWrite = Promise.resolve().then(() => window.OmniLocalLibrary.save(copy, original));
     // Capture immediately: subsequent edits must not change this transaction's value.
     durableWrite = Promise.resolve(durableWrite).then(() => {
       pendingWrites--;
@@ -415,9 +415,7 @@
       toast('Pilihan alat belum tersimpan.');
     }
   });
-  const persist = () => {
-    unsavedChanges = true;
-    if (durableAvailable) saveDurable();
+  const publishSnapshot = () => {
     window.OmniAccounts?.changed();
     try {
       sessionStorage.setItem(key, JSON.stringify(sources));
@@ -430,6 +428,30 @@
       return false;
     }
   };
+  const persist = () => {
+    unsavedChanges = true;
+    if (durableAvailable) saveDurable();
+    return publishSnapshot();
+  };
+  // Keep rejected edits out of session recovery and account sync.
+  async function saveSourceFields(source, changes) {
+    if (!sources.includes(source)) throw new Error('Sumber tidak lagi tersedia.');
+    const previous = {...source};
+    for (const [key,value] of Object.entries(changes)) {
+      if (value === undefined) delete source[key];
+      else source[key] = value;
+    }
+    try { await saveDurable(); }
+    catch (error) {
+      for (const key of Object.keys(changes)) {
+        if (source[key] !== changes[key]) continue;
+        if (Object.hasOwn(previous,key)) source[key] = previous[key];
+        else delete source[key];
+      }
+      throw error;
+    }
+    publishSnapshot();
+  }
   const persistAsync = () => {
     persist();
     return durableAvailable ? durableWrite : Promise.reject(new Error('Belum tersimpan di perangkat. Ekspor cadangan sebelum menutup tab.'));
@@ -478,6 +500,8 @@
     const source = sources.find((source) => source.id === materialId);
     if (!source) throw new Error('Pilih materi terlebih dahulu.');
     if (!source.text?.trim()) throw new Error('Tinjau teks sumber sebelum meminta analisis.');
+    if (sourceRequest().sourcePartial && !source.acceptPartial)
+      throw new Error('Periksa teks sebagian di Analisis & bukti atau revisi teks sumber terlebih dahulu.');
     const version = source.version;
     const language = $('outputLanguage').value;
     // The server may have restarted since the local blueprint was saved. Always
@@ -501,7 +525,7 @@
         externalSignal: signal,
       }
     );
-    if (source.version !== version || source.id !== materialId)
+    if (!sources.includes(source) || source.version !== version || source.id !== materialId)
       throw new Error(
         'Materi berubah selama analisis. Ulangi dari sumber aktif.'
       );
@@ -565,11 +589,13 @@
     async renameLesson(id, title) {
       const source=sources.find(item=>item.id===id);
       const {saveLessonTitle}=await import('/lesson-label.js');
-      const savedTitle = await saveLessonTitle(source,title,persistAsync);
+      const savedTitle = await saveLessonTitle(source,title,() => saveDurable());
+      publishSnapshot();
       renderMaterialBadgeAndSidebar();
       return savedTitle;
     },
     persistAsync,
+    saveSourceFields,
     storageStatus: () => ({pendingWrites, unsavedChanges}),
     openRecorder(button) { return recordAudio(button); },
     mountDashboardChat(host) {
@@ -792,19 +818,26 @@
     },
     async stageUpload(file, id) {
       if (!durableAvailable) throw new Error('Penyimpanan perangkat tidak tersedia. Aktifkan penyimpanan sebelum mengunggah.');
-      let source = sources.find(source => source.id === id);
-      if (!source) {
-        source = {id,name:file.name,text:'',meta:{uploadState:'queued',fileSize:file.size},version:1,
-          createdAt:Date.now(),notes:'',subject:profile.subject || '',analysisSchema:'forge-1'};
-        sources.unshift(source);
+      const existing = sources.find(source => source.id === id);
+      if (existing) {
+        if (existing.version !== 1 || existing.meta.uploadState === 'completed')
+          throw new Error('Sumber sudah diperbarui.');
+        return;
       }
-      await window.OmniLocalLibrary.saveFile(id, 1, file);
-      source.hasOriginal = true;
-      await persistAsync();
+      const source = {id,name:file.name,text:'',version:1,hasOriginal:true,
+        meta:{uploadState:'queued',fileSize:file.size,mimeType:file.type || 'application/octet-stream',lastModified:file.lastModified},
+        createdAt:Date.now(),notes:'',subject:profile.subject || '',analysisSchema:'forge-1'};
+      sources.unshift(source);
+      try { await saveDurable({key:id + ':1',file}); }
+      catch (error) {
+        sources = sources.filter(item => item !== source);
+        throw error;
+      }
+      publishSnapshot();
     },
     async uploadState(id, state, error = '') {
       const source = sources.find(source => source.id === id);
-      if (!source) return;
+      if (!source || source.meta.uploadState === 'completed') return;
       source.meta.uploadState = state;
       source.meta.uploadError = String(error).slice(0,1000);
       await persistAsync();
@@ -812,11 +845,20 @@
     async finishUpload(id, data) {
       const source = sources.find(source => source.id === id);
       if (!source) throw new Error('Sumber unggahan tidak ditemukan.');
+      if (source.version !== 1 || source.meta.uploadState === 'completed')
+        throw new Error('Versi sumber berubah. Hasil lama tidak diterapkan.');
       const {text,filename,materialId:serverMaterialId,...meta} = data;
       if (typeof text !== 'string' || !text.trim()) throw new Error('Tidak ada teks yang dapat diekstrak. File asli tetap tersedia.');
-      source.text = text.slice(0,50000);
-      source.meta = {...meta, serverMaterialId, uploadState:'completed'};
-      await persistAsync();
+      await saveSourceFields(source, {
+        text:text.slice(0,50000),
+        meta:{...source.meta,...meta,serverMaterialId,uploadState:'completed',uploadError:''},
+      });
+      if (source.id === materialId) {
+        materialText = source.text;
+        materialMeta = source.meta;
+        saveSessionState();
+        renderMaterialBadgeAndSidebar();
+      }
       return source;
     },
     async importLibrary(next, files) {
@@ -1068,42 +1110,43 @@
       async revise(source, text) {
         if (busy || uploadInFlight)
           throw new Error('Tunggu proses yang sedang berlangsung.');
-        const { versions, ...old } = structuredClone(source);
-        (source.versions ||= []).push({ ...old, archivedAt: Date.now() });
-        source.text = text;
-        source.version++;
-        source.updatedAt = Date.now();
-        source.meta = {
+        const { versions = [], ...old } = source;
+        const truncated = !!source.meta?.truncated;
+        const partialRead = truncated || /\[(?:unclear|unreadable(?: page)?|halaman kosong atau teks tidak terbaca)\]|�/i.test(text);
+        const meta = {
           ...source.meta,
-          partialRead: false,
-          partialReadNotice: null,
-          truncated: false,
+          partialRead,
+          partialReadNotice: truncated ? 'Teks asli terpotong. Periksa revisi dan file asli.' :
+            partialRead ? 'Teks revisi masih memuat bagian tidak terbaca.' : null,
+          truncated,
           pageQuality: [],
           characters: text.length,
           extractionMode: 'user-revised-text',
           ...(source.meta?.uploadState ? {uploadState: 'completed', uploadError: ''} : {}),
         };
+        const changes = {
+          versions:[...versions,{...structuredClone(old),archivedAt:Date.now()}],
+          text,meta,version:source.version + 1,updatedAt:Date.now(),generated:{},chat:[],
+        };
         for (const field of [
           'blueprint',
           'blueprintLanguage',
-          'generated',
+          'acceptPartial',
           'journey',
           'journeyOriginal',
           'practiceDrafts',
+          'chapterDrafts',
           'reviewSession',
           'podcastText',
           'activeChapter',
           'completedChapters',
           'deck',
           'reviews',
-          'chat',
           'hasOriginal',
         ])
-          delete source[field];
-        source.generated = {};
-        source.chat = [];
+          changes[field] = undefined;
+        await saveSourceFields(source, changes);
         selectSource(source.id, true);
-        if (durableAvailable) await durableWrite;
         sourcesView(current === 'learn');
       },
     };

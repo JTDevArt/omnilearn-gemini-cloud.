@@ -492,7 +492,7 @@ async function extractPptx(buffer) {
       if (words.length) slides.push(`[Halaman ${index + 1}]\n${words.join(' ')}`);
     }
     return {
-      text: deduplicateExtractedText(slides.join('\n\n')),
+      text: slides.join('\n\n'),
       pageCount: slidePaths.length,
       ocrUsed: false,
       extractionMode: 'pptx-xml'
@@ -617,7 +617,7 @@ async function inspectPdfTextLayer(buffer, signal) {
     const isMixedScan = !allScanned && scannedPageIndices.length > 0 && textPageIndices.length > 0;
 
     return {
-      text: deduplicateExtractedText(combinedText),
+      text: combinedText,
       pageTexts,
       pageStats,
       pageCount: numpages,
@@ -755,15 +755,15 @@ async function extractPdfWithGeminiOcr(buffer, inspection, onProgress = null, si
       const sparseTextLayer = (inspection.pageTexts?.[p - 1] || '').trim();
       let pageFinal = ocrContent;
 
-      if (!pageFinal && sparseTextLayer) {
+      if ((!pageFinal || isBlankOcrPage(pageFinal)) && sparseTextLayer) {
         pageFinal = `${sparseTextLayer}\n\n[unreadable]`;
-      } else if (pageFinal && sparseTextLayer && sparseTextLayer.length >= 10) {
+      } else if (pageFinal && sparseTextLayer) {
         // Only prepend sparse text layer lines that are not already present in the OCR output
         const ocrLower = pageFinal.toLowerCase();
         const missingLines = sparseTextLayer
           .split('\n')
           .map(l => l.trim())
-          .filter(l => l.length > 4 && !ocrLower.includes(l.toLowerCase()));
+          .filter(l => l && !ocrLower.includes(l.toLowerCase()));
         if (missingLines.length > 0) {
           pageFinal = `${pageFinal}\n\n${missingLines.join('\n')}`;
         }
@@ -772,26 +772,39 @@ async function extractPdfWithGeminiOcr(buffer, inspection, onProgress = null, si
       if (!pageFinal) {
         pageFinal = '[unreadable]';
       }
-      mergedPages.push(`[Halaman ${p}]\n\n${deduplicateExtractedText(pageFinal)}`);
+      mergedPages.push(`[Halaman ${p}]\n\n${pageFinal}`);
     } else {
       const textLayerContent = (inspection.pageTexts?.[p - 1] || '').trim();
-      mergedPages.push(`[Halaman ${p}]\n\n${deduplicateExtractedText(textLayerContent || '[blank]')}`);
+      mergedPages.push(`[Halaman ${p}]\n\n${textLayerContent || '[blank]'}`);
     }
   }
 
-  const finalCombined = deduplicateExtractedText(mergedPages.join('\n\n'));
+  const finalCombined = mergedPages.join('\n\n');
   if (interruptedError && !hasReadableOcrText(finalCombined)) throw interruptedError;
   const pageQuality = pageExtractionQuality(mergedPages, targetPages);
-  const partialRead = pageQuality.some(page => page.flags.length > 0);
+  for (const page of targetPages) {
+    const quality = pageQuality[page - 1];
+    if (!collectedOcrMap.has(page)) {
+      quality.method = inspection.pageTexts?.[page - 1] ? 'native-text' : 'unavailable';
+      quality.flags.push('ocr-unavailable');
+    } else if (isBlankOcrPage(collectedOcrMap.get(page)) && inspection.pageTexts?.[page - 1]) {
+      quality.method = 'native-text';
+    }
+  }
+  const review = pageQuality.filter(page => page.flags.length).map(page => page.page);
+  const partialRead = review.length > 0;
   return {
     text: finalCombined,
     pageCount: totalPages,
-    ocrUsed: true,
+    ocrUsed: collectedOcrMap.size > 0,
     ocrRetried,
     extractionMode: isMixed ? 'pdf-hybrid-ocr' : 'pdf-gemini-ocr',
     ocrModel: actualModelUsed,
     preprocessing,pageQuality,partialRead,
-    partialReadNotice:partialRead?'Sebagian halaman memiliki teks sedikit atau tidak pasti. Periksa kualitas per halaman sebelum belajar.':null
+    partialReadNotice: partialRead
+      ? (interruptedError ? 'OCR terhenti. ' : 'Hasil OCR perlu ditinjau. ') +
+        'Periksa halaman ' + review.slice(0,20).join(', ') + (review.length > 20 ? ' dan lainnya.' : '.')
+      : null
   };
 }
 
@@ -834,7 +847,7 @@ async function extractFileContentFromBuffer(fileMeta, buffer, sessionId, onStage
     result={text:transcriptSegments.map(s=>`[${s.start.toFixed(3)}s] ${s.text}`).join('\n'),transcriptSegments,pageCount:1,ocrUsed:false,extractionMode:'user-subtitles'};
   } else if (extension === '.txt') {
     notifyStage('extracting', 3, 'Membaca halaman dan mengekstrak teks TXT…');
-    const text = deduplicateExtractedText(buffer.toString('utf8'));
+    const text = buffer.toString('utf8');
     result = { text, pageCount: 1, ocrUsed: false, extractionMode: 'txt' };
   } else if (extension === '.docx') {
     notifyStage('extracting', 3, 'Membaca halaman dokumen DOCX…');
@@ -842,7 +855,7 @@ async function extractFileContentFromBuffer(fileMeta, buffer, sessionId, onStage
       notifyStage('extracting', 4, 'Mengekstrak teks dari dokumen DOCX…');
       await loadOfficeArchive(buffer);
       const parsed = await mammoth.extractRawText({ buffer });
-      const text = deduplicateExtractedText(String(parsed.value || ''));
+      const text = String(parsed.value || '');
       result = { text, pageCount: 1, ocrUsed: false, extractionMode: 'docx' };
     } catch (_err) {
       throw createApiError('Gagal membaca dokumen DOCX. Pastikan file Word tidak rusak.', {
@@ -941,6 +954,7 @@ function buildCompletedUploadPayload(fileMeta, extracted, requestId) {
     stageLabel: 'Selesai',
     text,
     filename: fileMeta.originalname,
+    mimeType: fileMeta.mimetype || 'application/octet-stream',
     fileSize: fileMeta.size,
     characters,
     truncated,
@@ -948,8 +962,10 @@ function buildCompletedUploadPayload(fileMeta, extracted, requestId) {
     ocrRetried: Boolean(extracted.ocrRetried),
     preprocessing: extracted.preprocessing || [],
     pageQuality: extracted.pageQuality || [],
-    partialRead: Boolean(extracted.partialRead),
-    partialReadNotice: extracted.partialReadNotice || null,
+    partialRead: truncated || Boolean(extracted.partialRead),
+    partialReadNotice: [extracted.partialReadNotice,
+      truncated && 'Hanya ' + MAX_MATERIAL_CHARS + ' karakter pertama tersedia. Periksa file asli.'
+    ].filter(Boolean).join(' ') || null,
     pageCount: Number(extracted.pageCount) || 1,
     extractionMode: extracted.extractionMode || 'text',
     materialId: extracted.materialId || '',

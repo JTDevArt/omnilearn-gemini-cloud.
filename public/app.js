@@ -350,7 +350,8 @@ function renderMaterialBadgeAndSidebar() {
   const sizePart = meta.fileSize ? ` · ${formatFileSize(meta.fileSize)}` : '';
   const pagePart = meta.pageCount ? ` · ${meta.pageCount} halaman` : '';
   const charPart = ` · ${Number(meta.characters || materialText.length).toLocaleString('id-ID')} karakter`;
-  const ocrPart = meta.ocrUsed ? ' · OCR: Digunakan' : ' · OCR: Tidak diperlukan';
+  const ocrPart = meta.ocrUsed ? ' · OCR: Digunakan' :
+    meta.pageQuality?.some(page => page.flags?.includes('ocr-unavailable')) ? ' · OCR: Tidak tersedia' : ' · OCR: Tidak diperlukan';
   const truncPart = meta.truncated ? ' · teks dipotong' : '';
   const langPart = meta.detectedLanguage?.name ? ` · Bahasa: ${meta.detectedLanguage.name}` : '';
   const title = window.OmniProduct?.lessonTitle?.(window.OmniProduct.getCurrentSource()) || 'Materi belum diberi judul';

@@ -111,13 +111,19 @@
       const title = document.createElement('h2');
       title.textContent = api.lessonTitle(source);
       panel.append(title);
-      if (!source.text?.trim()) {
+      const partial = (source.meta?.partialRead || source.meta?.truncated) && !source.acceptPartial;
+      if (!source.text?.trim() || partial) {
         const review = document.createElement('button');
         review.className = 'primary';
         review.textContent = 'Tinjau hasil ekstraksi';
-        review.onclick = () => api.navigate('sources');
+        review.onclick = () => {
+          api.navigate('sources');
+          if (partial) window.OmniSourceTools.showAnalysis(source,api);
+        };
         const status = document.createElement('p');
-        status.textContent = 'Teks sumber belum tersedia untuk membuat bab.';
+        status.textContent = partial
+          ? (source.meta.partialReadNotice || 'Teks sebagian.') + ' Periksa hasil atau revisi teks sebelum membuat bab.'
+          : 'Teks sumber belum tersedia untuk membuat bab.';
         panel.append(status, review);
         return;
       }
@@ -130,13 +136,18 @@
       errorNotice.hidden = true;
       panel.append(button, errorNotice);
       button.onclick = async () => {
+        if (button.disabled || api.getCurrentSource() !== source) return;
         errorNotice.hidden = true;
         errorNotice.replaceChildren();
         button.disabled = true;
         button.textContent = 'Gemini sedang menyusun bab…';
         try {
           const request = api.sourceRequest();
+          const current = () => button.isConnected && api.getCurrentSource() === source &&
+            source.version === request.sourceVersion && !source.journey?.chapters?.length &&
+            (!request.sourcePartial || source.acceptPartial);
           await api.ensureAnalysis();
+          if (!current()) throw new Error('Sumber berubah. Buka ulang materi.');
           const result = await safeRequestJson(
             '/api/study',
             {
@@ -153,9 +164,12 @@
             },
             { timeoutMs: 65000, stageContext: 'journey' }
           );
-          if (!result.structuredData?.chapters?.length) throw new Error('Gemini belum menghasilkan bab yang valid.');
-          source.journey = result.structuredData;
-          await api.persistAsync();
+          const {validDocumentLesson} = await import('./lesson-editor.js');
+          if (!current()) throw new Error('Sumber berubah. Buka ulang materi.');
+          if (!validDocumentLesson(result.structuredData,source.text)) throw new Error('Gemini belum menghasilkan bab yang valid.');
+          const journey = result.structuredData;
+          journey.title = api.lessonTitle({journey,text:source.text});
+          await api.saveSourceFields(source,{journey});
           if (button.isConnected) renderJourney(panel, api);
         } catch (error) {
           button.disabled = false;
@@ -189,7 +203,7 @@
     panel.innerHTML = window.OmniHtml.sanitize(`
       <header class="journey-heading">
         <div class="panel-actions">
-          <h1>${safe(source.lessonTitle || source.journey.title)}</h1>
+          <h1>${safe(api.lessonTitle(source))}</h1>
           <a class="journey-source" href="/dashboard?view=sources" data-view="sources">Lihat sumber</a>
         </div>
         <div class="chapter-meter"><p class="journey-progress">${source.completedChapters.length}/${chapters.length} bab ditandai selesai</p>
