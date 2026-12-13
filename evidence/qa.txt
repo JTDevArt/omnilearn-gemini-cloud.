@@ -1,0 +1,13 @@
+Playwright 1.62.1 Chromium 156.0.8078.79
+PASS 1440 film keyboard/CC/reduced/offscreen, zoom focus, quiz, FAQ, GPU loss/restore
+Checked 1440 900 themes, 3 poses, reverse, keyboard, color retained []
+PASS 390 film keyboard/CC/reduced/offscreen, zoom focus, quiz, FAQ, GPU loss/restore
+Checked 390 844 themes, 3 poses, reverse, keyboard, color retained []
+Checked 320 650 themes, 3 poses, reverse, keyboard, color retained []
+Checked 360 800 themes, 3 poses, reverse, keyboard, color retained []
+Checked 600 900 themes, 3 poses, reverse, keyboard, color retained []
+Checked 768 1024 themes, 3 poses, reverse, keyboard, color retained []
+Checked 1024 768 themes, 3 poses, reverse, keyboard, color retained []
+Checked 1280 720 themes, 3 poses, reverse, keyboard, color retained []
+Checked 1920 1080 themes, 3 poses, reverse, keyboard, color retained []
+PASS 18 responsive theme layouts, 54 poses, zero page errors or external requests

@@ -1,0 +1,4 @@
+PASS 1440 drag, reversible scroll, spectrum, model, product, quiz, media, FAQ, footer
+h264,1440,900,34.680000,867
+PASS 390 drag, reversible scroll, spectrum, model, product, quiz, media, FAQ, footer
+h264,390,844,32.600000,815

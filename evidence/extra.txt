@@ -1,0 +1,1 @@
+PASS no-WebGL still, document-to-lesson transition, cancelled gesture → zoom, visibility events (simulated), manual pause

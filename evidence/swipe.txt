@@ -1,0 +1,6 @@
+PASS menu, autoplay, swipe → instant scroll → play tap, manual pause retained on re-entry
+PASS live motion preference change and no page errors
+PASS menu, autoplay, swipe → instant scroll → play tap, manual pause retained on re-entry
+PASS live motion preference change and no page errors
+PASS menu, autoplay, swipe → instant scroll → play tap, manual pause retained on re-entry
+PASS live motion preference change and no page errors

@@ -1,0 +1,60 @@
+{
+  "dimensions": [
+    1440,
+    900
+  ],
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "initial": {
+    "requests": 16,
+    "bytes": 366478,
+    "bodyBytes": 362615,
+    "filmTransfers": []
+  },
+  "complete": {
+    "requests": 17,
+    "bytes": 1885724,
+    "bodyBytes": 1881561,
+    "filmTransfers": [
+      1519246
+    ]
+  },
+  "playing": true,
+  "samples": 248,
+  "avgHz": 44.2,
+  "medianMs": 16.7,
+  "p95Ms": 33.4,
+  "longestMs": 50,
+  "restDraws": 0,
+  "responseDraws": 40,
+  "tailDraws": 0
+}
+{
+  "dimensions": [
+    390,
+    844
+  ],
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "initial": {
+    "requests": 16,
+    "bytes": 320010,
+    "bodyBytes": 316147,
+    "filmTransfers": []
+  },
+  "complete": {
+    "requests": 17,
+    "bytes": 1839256,
+    "bodyBytes": 1835093,
+    "filmTransfers": [
+      1519246
+    ]
+  },
+  "playing": true,
+  "samples": 272,
+  "avgHz": 48.4,
+  "medianMs": 16.7,
+  "p95Ms": 33.4,
+  "longestMs": 50,
+  "restDraws": 0,
+  "responseDraws": 40,
+  "tailDraws": 0
+}

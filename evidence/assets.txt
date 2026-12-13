@@ -1,0 +1,3 @@
+PASS embedded atlas/atlas.mp4 32f577cc0b576538985e548a028a2f42f6fb4ceabab5008ddd52c495cc22484b
+PASS embedded omnilearn-film.mp4 1aa8801938010f0f6552fc570ea8db8240689a4d7cda78f4879358a75c197273
+PASS captions present and no unembedded display assets
