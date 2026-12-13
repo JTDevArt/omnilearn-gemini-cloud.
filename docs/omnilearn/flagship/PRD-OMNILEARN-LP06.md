@@ -1,61 +1,73 @@
-# OmniLearn — LP-06 | Agent 02 creative reset
+# OmniLearn LP-06 — Luxury product introduction & cinematic choreography
+Revision 2 | 2026-12-13 | Agent 02 | Persuade + Experience
 
-**Commission:** redesign the entire public homepage at `/` (header to footer). Owner rejected the visual direction of Prism. LP-06 is a proposed new work label, not release approval. Supersede LP-05.3R's art direction; preserve its functional contract. Treat prior prototypes as anti-references, not design templates.
+## 1. Commission
 
-## 1. The brief
+Reimagine the **entire public homepage `https://www.omnilearn.lol/` from header to footer** as the launch experience of an exceptional education technology product. Make a learner want to explore, understand and begin studying. Creative ambition: Lusion-level authorship, Apple-level product presentation, editorial luxury and Framer-quality tactile interaction. These are quality references, not styles to copy. No claims about company valuation.
 
-Push the boundaries of browser-based storytelling. Introduce OmniLearn with the impact of an extraordinary product-launch film that the visitor can actually operate. Make the viewer curious, delighted, and eager to learn. Surprise the owner.
+The owner rejected the leaf and Prism directions. This revision supersedes prior aesthetic briefs, not their functional/security requirements. Do not refine the old composition. No prescribed metaphor, sculpture, scene theme, palette or layout. Select one original visual direction and execute it with conviction. Preserve product truth, brand recognition and functionality.
 
-Work as a creative director, motion designer and creative technologist, not a developer decorating sections. Complete creative freedom over composition, art, typography, camera, lighting, rhythm and visual language. No prescribed visual metaphor, no new brand name. **The subject is the learning experience, not an abstract hero object.**
+**Product promise:** learn from your own material. Show how a supported source becomes structured chapters, a contextual tutor explanation and useful practice. The site is an interactive product film, not an art portfolio, feature catalog or ordinary SaaS template. Differentiate the presentation from Pelajarin.ai; do not claim unsupported feature superiority or copy competitor assets.
 
-Product truth: turn a student's own supported material into structured learning, contextual explanation and practice. Indonesian copy; a clear, immediate proposition and working primary CTA to the existing app. No false metrics, fake AI responses, invented testimonials or unsupported capabilities.
+## 2. Premium UX and minimal copy
 
-## 2. Reset, not refinement
+A first-time learner should understand what OmniLearn does, what they can bring, and how to start in five seconds of viewing the opening frame. Real product evidence belongs in the arrival or immediate next viewport; no long abstract prologue. Offer the existing primary action `/dashboard?view=home` immediately, plus one optional action to explore a demo or film. Do not force the visitor through the cinematic path to reach the app.
 
-Prism recording (28.84 s): 0–7 s repeats left headline/right luminous glass fan; ~7–8 s has a promising push-in; 8–13 s returns to split PDF panel; 13–18 s has useful lesson/tutor/quiz proof but slide-like staging; 18–22 s film is a separate block; 22–29 s conventional FAQ/CTA reuses the glass motif. This is a visual critique, not runtime verification.
+Indonesian copy: one strong, specific headline (aim 4–8 words), one short factual supporting sentence, at most two hero actions. Each subsequent visual beat makes one point: headline, the visual proof, a short supporting line only when needed. Replace explanation with demonstration; remove repeated claims, filler badges, eyebrow labels and sales jargon. Preserve readable demo text, labels, FAQ, privacy and accessibility content; no word limit on necessary explanations. No fake metrics, testimonials, countdowns, partner logos or promises of better grades.
 
-Reject another leaf, dew drop, botanical world, translucent card fan, glowing reactor, portal, generic AI orb or gratuitous futuristic scenery. Do not substitute a new sculpture into the same split hero. Avoid the same sans/italic headline treatment on every screen, cloned bento sections, generic gradients and floating dashboard cards.
+Keep source provenance and example status visible. The current product supports documents, notes and supported recordings; YouTube requires a permitted transcript. OCR and AI can be wrong. Keep data/storage/provider and backup disclosures consistent with the verified product, not another site's claims. Do not silently upload visitor material in a landing demo.
 
-Internally sketch three materially different first-viewport compositions in one compact sheet: a product-led cinematic composition, a graphic/editorial motion composition, and one genuinely unexpected product-specific approach. These are study methods, not required motifs. Choose the strongest based on static craft, product relevance, distinctive brand and feasible interactive motion. Do not build three full sites or stop for another concept-selection round.
+## 3. Luxury art direction
 
-## 3. Art direction and film grammar
+Luxury here means **precision, confidence, restraint and exceptional subject craft**, not gold, ornamental borders or dark gradients. Establish one unmistakable visual language across header, page, footer and interaction details.
 
-- Establish a single visual point of view. Art-direct the 1440x900 opening frame like a campaign poster: one decisive focal point, intentional crop, readable typography, deliberate negative space, a compelling real visual subject and CTA. Break the incumbent 50/50 hero topology. Do not make users wait through a loader or intro.
-- Make the next frames change composition, not merely zoom the same object. Use full-bleed media where justified, asymmetry, depth staging, foreground occlusion, close-ups, striking typographic scale and credible material/light. Use original assets or authorized existing content; inspect actual renders for AI-art defects. No decorative stock imagery.
-- Build a coherent progression: striking arrival, a spatial transition into the source-to-learning mechanism, a distinct interactive product-proof scene, a human-scale quiet interval for reading, then a memorable closing composition. This is an emotional arc, not a prescribed five-section template.
-- Show recognizable OmniLearn UI within the first two viewports, then demonstrate real supported source -> chapter -> tutor -> practice. The same source detail may carry across a transition; let a selected excerpt, diagram or actual UI region become the next focal point. Avoid making all examples about photosynthesis. Use one coherent learning sample and at least one contrasting verified subject/example where useful.
-- Art-direct light and dark independently while retaining OmniLearn brand recognition. Select a deliberate palette and type system using licensed/local assets. Strong display type may be condensed, editorial or another justified choice; no automatic serif-italic gimmick. Keep body/UI text readable. Copy is concise and specific. Header/footer receive the same craft as the hero; FAQ stays easy to scan.
+- Compose opening, bridge, product proof and closing frames as campaign stills. One decisive focal point per frame; deliberate crop, depth, scale contrast, optical alignment, typography and negative space. Reject the repeated text-left/object-right formula, floating UI cards, decorative prisms/orbs/reactors/portals, botanical wallpaper and generic bento grids.
+- Choose an authored visual subject that belongs to actual learning. Let source content, a meaningful diagram, typography or a recognizable product region carry the composition and transitions. Use authentic app UI and original or properly licensed assets. Do not hide weak artwork under blur, glow or animation.
+- Choose one coherent type system (display and readable text roles), semantic colors and spacing/grid; make light and dark intentional compositions. Express identity through the actual material, typographic voice and one recurring interaction signature, not a different gimmick per screen. Keep visual richness in the content and navigation calm.
+- Internally compare distinct composition studies cheaply; select one based on first-frame impact, product clarity, originality and achievable motion. No three complete prototypes, no new metaphor brainstorming loop. Owner visual approval remains the release gate.
 
-## 4. Choreography: the page responds to the visitor
+## 4. Direct the whole page, not only the hero
 
-Author one exceptional interactive signature sequence plus a distinct payoff. Opening composition must be compelling at rest and respond visibly before scrolling. Build keyframes and a motion thesis first: cause, pose, focal point, transition, rest.
+Treat these as required experience roles; the director may merge/reorder them into an original story. Design each beat's rest pose, transition into it, interaction and exit. Use the accompanying playbook for detailed motion vocabulary and examples.
 
-| Input | Acceptance behavior |
+| Surface | Required experience |
 |---|---|
-| Mouse enters/moves/leaves hero | Actual local visual response to position AND direction/velocity. Depth, displacement, focus, material or lighting must change perceptibly with momentum, damping and clean return to rest. Not only cursor glow or whole-page tilt. Preserve stable readable copy and hit targets. |
-| Scroll and reverse | A finite seekable sequence with at least three substantially different authored poses. Motivated camera movement, match cuts, masking or shared geometry preserve spatial continuity. No scroll hijack, blank pose, reset jump or unrelated fade-in everywhere. Fast/reverse scroll remains correct. |
-| Touch / drag | Mobile-specific composition with bounded direct manipulation where useful. Native vertical scroll, tap/keyboard alternatives; no compulsory hover or tilt permissions. End/cancel clears capture and drag state; a quick swipe followed by tap still works. |
-| Product interaction | Real local demo state changes, selected source/chapter persists, tutor example and quiz feedback stay readable. Match geometry where it helps comprehension. No fake progress or inert control. |
-| Header, links, CTA, theme, FAQ, video | Immediate hover/focus/press feedback, interruptible state transitions, visible state, restored focus; purposeful signature details without moving targets. |
+| Header and menu | Recognizable brand, short clear navigation, active state and section-aware contrast. Cohesive enter/exit and hover/press transitions; native back/anchor/focus behavior. |
+| Arrival | A compelling static composition and immediately readable proposition/CTA. A short non-blocking entrance and noticeable **mouse-reactive visual area**: position and velocity change material, depth, light, geometry or focus locally. Decay naturally on exit. |
+| Cinematic bridge | Reversible scroll-driven composition changes, not a new fade on every section. Use an identifiable source/detail as a spatial anchor through a dramatic change of scale, crop or viewpoint into real product proof. |
+| Product theater | Show one continuous credible source -> chapter -> tutor -> practice flow. Real controls and state transitions, not pasted screenshots alone. Preserve selection and source context. Use a contrasting subject/example when useful; no all-photosynthesis identity. |
+| Capability and film | Curated close-ups or purposeful visual scenes clarify distinct capabilities. Bring both approved films into the visual rhythm with purposeful framing and controls; keep captions, transcript and alternate access. No replacement films required. |
+| FAQ and trust | Calm readable space. Clear disclosure, responsive expansion, focus and anchor behavior. Do not turn information into an animation obstacle. |
+| Finale and footer | A new closing composition earns the final CTA; do not reuse a cropped hero ornament. Crafted wordmark/layout and responsive links, back-to-top and focus feedback. Utility information stays stable and usable. |
 
-Motion vocabulary: anticipation, acceleration, directional continuity, impact, hold, recovery. Deliberately vary tempo; not constant slow easing, incessant wobble or repetitive fades. Suggested starting timings (not mandatory): press 90–140ms; hover 140–240ms; ordinary UI 180–300ms; view transition 350–600ms; authored entrance 500–900ms. For scroll scenes use progress, not a forced playback delay. Local pointer effects decay after release. Stable reading areas are intentional. Any prolonged decorative motion can pause.
+## 5. Motion quality contract
 
-## 5. Engineering and scope
+Achieve the feel of Framer/Motion without requiring a framework migration: responsive variants, spring-like settling, shared geometry, gesture feedback, reversible scroll progress, intentional entrance/exit and selective kinetic typography. Animate meaningful regions throughout the page, including controls, not every object continuously.
 
-Existing Node/Express + vanilla HTML/CSS/JS. No framework migration or new runtime dependency, CDN, build step or external tracking without approval. Prototype separately; DOM owns layout/content/accessibility. Choose CSS/WAAPI, SVG, Canvas/WebGL or pre-rendered media by actual visual quality and cost, not prestige of technique. One active expensive renderer; compose authored, scroll and pointer states without competing transforms; timestamp-based RAF, cached geometry, bounded resolution/DPR, visibility gating, resource disposal, useful static fallback. Reduced motion retains all content/controls.
+Author one outstanding hero-to-product sequence and a different closing/payoff moment. Design anticipation, acceleration, visual impact, a readable hold, and recovery. Distinguish a scroll-linked pose from an entrance triggered on visibility. Avoid uniform easing, duplicate/nested reveal groups, repetitive stagger, gratuitous camera shake, forced smoothing or perpetual wobble.
 
-Preserve both approved films byte-for-byte and existing media controls/captions/posters/pause policy. Retain verified navigation, routes, source-to-study demo, FAQ, CTA, footer and functional contracts. No changes to authenticated Home/Dashboard, learning engine, security, LP-04 or production. No merge/deploy.
+Pointer: bounded input surface, position/direction/velocity mapped to real visual change; continuous retargeting from current pose, inertia/damping and clean rest. Keep labels and hit targets still. Touch: authored mobile composition with bounded drag/tap alternatives, native vertical scroll, normal zoom and keyboard. Fix swipe->tap by clearing gesture state on end/cancel and suppressing only that drag's own click. Do not require hover or device-tilt permission.
 
-## 6. Agent 02 execution and gates
+Starting timing guidance (tune after renders): press 90–140ms; hover 140–240ms; UI/state 180–300ms; shared transition 350–600ms; composed arrival 500–900ms. Seek scroll scenes by progress, not fixed elapsed time. Use material continuity, masking, matched transforms and controlled depth when they communicate something. Motion and reduced-motion versions must both look intentionally designed.
 
-Resume only from verified accessible files. Agent 01 reported local Prism checkpoint `697a67a`; do not assume that SHA or its workspace exists remotely. Existing public preview branch is older evidence, not proof of Prism source. Obtain authorized handoff if available; otherwise use the supplied recording as the visual anti-reference and the last verified app/approved assets for a clean new local prototype. Record missing assets rather than silently claiming restoration. Read `LP06-REVIEW-RESEARCH.md` only for needed evidence; reuse prior research.
+## 6. Implementation boundaries
 
-Use Impeccable (new-work/animate/critique), Design Taste and Unslop selectively; ECC for compact engineering checks; Playwright for actual evidence. Skills do not prescribe the visual world. Do not load all bundles or troubleshoot installations.
+Preserve Node/Express, vanilla HTML/CSS/JS, routes, data and all existing landing functionality. No React/Next/Tailwind migration, new dependency, external CDN, trackers or build step without approval. Motion's JavaScript API is a research reference, not approval to install it. Use CSS/WAAPI, native View Transitions with fallback, bounded RAF, SVG/Canvas/WebGL or pre-rendered original media according to the measured need.
 
-**G0 — stills:** choose one strong direction, inspect hero / transition / product / finale at desktop and mobile. Reject generic or merely recolored baseline before spending on full build.
-**G1 — motion:** build and capture signature interaction early; show mouse-only, scroll forward/reverse and touch. Assess real frames, not descriptions. Fix material shortcomings before full-page completion.
-**G2 — independent review:** fresh reviewer if available compares same-size baseline and candidate stills and actual recordings; judge original identity, first-screen impact, composition, material craft, temporal rhythm, tactile causality, product clarity and mobile. Specific frame findings + one batched corrective pass. No self-awarded score or automatic approval; technical green is not visual acceptance.
-**G3 — verify:** 320/360/390/768/1024/1440, both themes, keyboard, reduced motion, rapid swipe->tap, anchors/CTA, demo, films and renderer failure. Test available browsers; distinguish emulation from physical devices. Measure frame times and network weight; aim 60 Hz on capable hardware with adaptive fallback. Field CWV targets LCP <=2.5s, INP <=200ms, CLS <=0.1 at p75; do not claim field results from lab tests.
-**G4 — owner review:** preflight a usable export path with a small file before expensive delivery. Deliver runnable local HTML/assets, comparison PNG, real desktop/mobile MP4s, motion-state map, source ZIP and checkpoint. Verify accessible artifacts via native export or an explicitly authorized repository; never call internal /workspace paths downloadable, never publish unpublished media publicly without permission. No rebuild just to export. Stop for owner visual approval. No production integration.
+HTML owns content and interaction semantics. One active expensive renderer; cache geometry, separate layout/scene/pointer state, avoid competing transforms, clamp frame deltas and release resources offscreen/hidden/settled. Deliver meaningful default content if JS/GPU fails. Lazy-load nonessential media and preserve aspect ratios; responsive posters, adaptive resolution and static fallback. No autoplay sound. Provide pause/stop for persistent automatic movement and honor reduced motion, focus, contrast and touch targets.
 
-Success: the owner sees a genuinely new, sophisticated full-page experience rather than a renamed leaf/Prism demo. If static composition or captured motion is ordinary, say so and revise before requesting approval.
+Keep both approved films byte-for-byte (`public/assets/atlas/atlas.mp4`, `public/assets/omnilearn-film.mp4`), captions and existing playback/privacy contracts. LP-04, authenticated Home/Dashboard, learning engine, security and main remain untouched. No production integration, merge or deployment.
+
+## 7. Skill routing and execution
+
+Use only relevant modules from omnilearn-frontend-skills. **Impeccable** (new-work, animate, typeset/layout, critique) leads; **UI/UX Pro Max** supplies targeted design-system/UX checks; **Design Taste** improves copy, imagery and composition; **Unslop** removes generic patterns; **Playwright** and **Verify and Stop** prove results. Optional ECC change-impact/strategic-compact/verification-loop, Ponytail and one memory workflow. Open Design is inspiration, not a seed to copy. Read exact routes in LP06-PREMIUM-UX-MOTION-PLAYBOOK.md; no blanket bundle loads, new skill installs or automatic hooks.
+
+Resume only from a verified accessible checkpoint. Agent 01 reported Prism 697a67a; if source is inaccessible, use its recording as anti-reference and existing repo assets for a fresh local prototype. Do not assume cross-account local state.
+
+G0 static: one-page storyboard, motion thesis and actual rendered hero/bridge/proof/finale stills desktop/mobile; reject replaceable SaaS art.
+G1 motion: build signature sequence early; inspect mouse-only, forward/reverse scroll, touch and actual UI interaction captures. Fix weak staging/timing before completing full page.
+G2 review: one fresh visual reviewer if available; compare same-size baseline and candidate, inspect continuous playback. Cite frames and specific changes; one batched revision and recheck. No invented 9/10.
+G3 verify: 320/360/390/768/1024/1440, both themes, keyboard/zoom/reduced motion, rapid swipe->tap, CTA/anchors/demo, both films, renderer failure. Measure frame timing and network weight, target 60Hz on capable devices and field CWV LCP <=2.5s / INP <=200ms / CLS <=0.1 at p75; distinguish lab from field and emulation from physical devices.
+G4 handoff: preflight export with a small file first. Deliver runnable HTML/assets, before/after stills, continuous desktop/mobile MP4s, concise motion map, ZIP and checkpoint through a verified accessible path. Use private authorized transfer for unpublished assets. Internal paths are not downloads. No regeneration solely for export. Stop for owner approval.
+
+**Acceptance:** a recognizable, cinematic and responsive OmniLearn experience across the whole homepage, with visually exceptional static frames, meaningful motion, clear product proof and genuinely usable controls. Technical green alone is insufficient. Read the playbook on demand; use previous LP06-REVIEW-RESEARCH.md only for the baseline and historical references.
